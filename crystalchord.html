@@ -1,0 +1,2202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>CrystalChord</title>
+<style>
+:root{
+  --white:#FFFFFF; --blue:#0090FF; --yellow:#FFDD00; --red:#E2231A; --muted:#A8A8A8; --fader:#ADEBB3;
+  --font:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --rail:40px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:var(--font);overflow:hidden;overscroll-behavior:none}
+button{font-family:inherit;color:inherit;touch-action:manipulation;border-radius:0}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+
+.app{
+  position:fixed;left:0;top:0;
+  width:calc(100vw / var(--s,1));height:calc(100dvh / var(--s,1));transform:scale(var(--s,1));transform-origin:0 0;
+  display:grid;gap:8px;
+  padding:max(8px,calc(env(safe-area-inset-top) / var(--s,1))) max(10px,calc(env(safe-area-inset-right) / var(--s,1))) max(8px,calc(env(safe-area-inset-bottom) / var(--s,1))) max(10px,calc(env(safe-area-inset-left) / var(--s,1)));
+  background:#000;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+body.mode-wide .app{grid-template-rows:auto minmax(0,1.1fr) minmax(0,1fr)}
+body.mode-phone .app{grid-template-rows:auto auto minmax(0,1.15fr) minmax(0,1fr);gap:6px}
+
+/* held upright, the whole app is drawn a quarter turn so it is always landscape */
+body.turned .app{
+  width:calc(100dvh / var(--s,1));height:calc(100vw / var(--s,1));
+  transform:translateX(100vw) rotate(90deg) scale(var(--s,1));
+  padding:max(8px,calc(env(safe-area-inset-right) / var(--s,1))) max(10px,calc(env(safe-area-inset-bottom) / var(--s,1))) max(8px,calc(env(safe-area-inset-left) / var(--s,1))) max(10px,calc(env(safe-area-inset-top) / var(--s,1)));
+}
+body.turned .fsb{right:max(16px,calc(env(safe-area-inset-bottom) / var(--s,1) + 6px))}
+body.turned.fs.mode-wide .fsb{left:max(12px,calc(env(safe-area-inset-top) / var(--s,1) + 4px))}
+.turnhint{display:none}
+body.turned .turnhint{display:block}
+
+/* ---------- flat controls ---------- */
+.tog,.play{border:2px solid #fff;background:#000;color:#fff;font-weight:700;font-size:14px;padding:0 10px;min-height:34px}
+.tog[aria-pressed="true"]{background:var(--yellow);border-color:var(--yellow);color:#000}
+.tog.sm{min-height:28px;font-size:12px;padding:0 8px}
+#rollB[aria-pressed="true"]{background:var(--red);border-color:var(--red);color:#fff}
+.play{display:flex;align-items:center;gap:8px;padding:0 12px}
+.play[aria-pressed="true"]{background:var(--red);border-color:var(--red)}
+.led{width:10px;height:10px;border-radius:50%;border:2px solid #fff;background:transparent}
+.led.beat{background:#fff}
+.seg{display:flex;border:2px solid #fff}
+.seg button{border:0;border-right:2px solid #fff;background:#000;color:#fff;padding:0 10px;min-height:30px;font-size:13px;font-weight:700}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--blue);color:#000}
+#fxRT::after,#fxMT::after,#arpT::after,#dkitB::after{content:"\25BE";font-size:9px;margin-left:5px}
+.typeb{border:2px solid #fff;background:#000;color:#fff;font-size:10px;font-weight:700;padding:0 6px;min-height:22px;min-width:30px}
+.typeb[aria-expanded="true"]{background:var(--yellow);border-color:var(--yellow);color:#000}
+
+/* sliders: a thin white track and a flat mint cap */
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;margin:0;height:26px;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:3px;background:#fff;border-radius:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:24px;margin-top:-10.5px;background:var(--fader);border:0;border-radius:0}
+input[type=range]::-moz-range-track{height:3px;background:#fff;border-radius:0}
+input[type=range]::-moz-range-thumb{width:14px;height:24px;background:var(--fader);border:0;border-radius:0}
+input[type=range]:focus-visible{outline-offset:4px}
+.slider{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.slider input{width:110px}
+.slider output{min-width:2.4em;color:#fff;font-variant-numeric:tabular-nums}
+.brand{font-weight:700;font-size:20px;letter-spacing:-.01em;white-space:nowrap;background:none;border:0;padding:0;margin:0;text-align:left;color:#fff;cursor:default;transition:color .25s;-webkit-user-select:none;user-select:none}
+.brand.flash{color:var(--yellow)}
+
+.rate{display:flex;flex-direction:column;width:130px}
+.rate input{width:100%}
+.ticks{display:flex;justify-content:space-between;font-size:10px;color:var(--muted)}
+.ticks span{width:30px;text-align:center}
+.ticks span.on{color:#fff;font-weight:700}
+
+/* ---------- panels ---------- */
+.fx,.mixer{border:2px solid #fff;background:#000;padding:6px 8px}
+.fx{display:flex;flex-direction:column;gap:4px;align-self:stretch}
+.fxhead{display:flex;align-items:center;gap:6px}
+.fxbody{display:flex;gap:10px}
+.fxg{display:flex;flex-direction:column;align-items:center;gap:2px}
+.fxg + .fxg{border-left:2px solid #fff;padding-left:10px}
+.fxt{font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:5px}
+.fxf{display:flex}
+.mixer{display:flex;flex-direction:column;align-items:center;gap:2px}
+.vf{display:flex;flex-direction:column;align-items:center;gap:2px;width:44px;font-size:11px;color:var(--muted)}
+.vf b{font-weight:inherit}
+.ls{display:none}
+.rail{position:relative;display:block;width:28px;height:var(--rail)}
+.rail input{position:absolute;left:50%;top:50%;width:var(--rail);height:28px;margin:-14px 0 0 calc(var(--rail) / -2);transform:rotate(-90deg)}
+.hf{display:flex;flex-direction:column;width:110px}
+.hwrap{position:relative;height:26px}
+.hwrap input{position:relative;width:100%}
+.zero{position:absolute;left:50%;top:4px;bottom:4px;width:2px;margin-left:-1px;background:#fff;pointer-events:none}
+.hl{display:flex;justify-content:space-between;font-size:10px;color:var(--muted)}
+
+/* ---------- oscillator row ---------- */
+.osc{display:flex;align-items:center;gap:12px}
+.osct{font-size:13px;color:var(--muted)}
+.kw{display:flex;align-items:center;gap:8px}
+.knob{--v:0;position:relative;flex:none;width:34px;height:34px;border-radius:50%;background:#000;box-shadow:inset 0 0 0 2px #fff;touch-action:none;cursor:ns-resize}
+.knob i{position:absolute;left:50%;top:4px;width:4px;height:11px;margin-left:-2px;background:var(--yellow);transform-origin:50% 13px;transform:rotate(calc(-135deg + 270deg * var(--v)))}
+.knob:focus-visible{outline-offset:3px}
+.kl{display:flex;flex-direction:column;font-size:11px;line-height:1.15;color:var(--muted)}
+.kl output{color:#fff;font-variant-numeric:tabular-nums}
+
+/* ---------- chords: flat rectangles in white, blue and yellow ---------- */
+.chords{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:5px}
+.cbtn{border:0;border-radius:0;padding:0;background:var(--c);color:#000;font-weight:700;font-size:clamp(11px,1.9vw,20px);touch-action:none}
+.cbtn.maj{--c:var(--white)} .cbtn.min{--c:var(--blue)} .cbtn.sev{--c:var(--yellow)}
+.cbtn.on{background:var(--red);color:#fff}
+
+/* ---------- strum plate ---------- */
+.plate{background:#000;padding:8px;box-shadow:inset 0 0 0 2px #fff;min-height:0}
+.strips{height:100%;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;touch-action:none;cursor:pointer}
+.strip{position:relative;background:#000;box-shadow:inset 0 0 0 2px #fff;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;
+  font-size:clamp(10px,1.7vw,14px);font-weight:700;color:#fff;pointer-events:none}
+.strip.hit{animation:hit .5s ease-out}
+@keyframes hit{0%{background:var(--yellow);color:#000}100%{background:#000;color:#fff}}
+@media (prefers-reduced-motion:reduce){.strip.hit{animation:none;background:#444}}
+
+/* ---------- popovers ---------- */
+.bubble{position:fixed;z-index:6;width:230px;padding:10px 12px 10px;background:#000;border:2px solid #fff;display:flex;flex-direction:column;gap:3px}
+.bubble[hidden]{display:none}
+.bubble::before{content:"";position:absolute;top:-8px;left:var(--ax,50%);width:12px;height:12px;margin-left:-6px;background:#000;border-left:2px solid #fff;border-top:2px solid #fff;transform:rotate(45deg)}
+.bubble.above::before{top:auto;bottom:-8px;border:0;border-right:2px solid #fff;border-bottom:2px solid #fff}
+.bt{font-weight:700;font-size:14px}
+.bn{font-size:11px;color:var(--muted);margin-bottom:2px}
+.bcols{display:grid;grid-template-columns:1fr;gap:14px}
+.bcol[hidden],.bch[hidden]{display:none}
+.bch{font-weight:700;font-size:12px;margin-bottom:2px}
+.bubble.two{width:400px}
+.bubble.two .bcols{grid-template-columns:1fr 1fr}
+.bubble.two .bs{grid-template-columns:42px 1fr 34px;gap:6px}
+.bs{display:grid;grid-template-columns:48px 1fr 36px;align-items:center;gap:8px;font-size:12px;color:var(--muted);min-height:28px}
+.bs input{width:100%}
+.bs output{color:#fff;text-align:right;font-variant-numeric:tabular-nums}
+.arpb{width:230px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px}
+.list{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.opt{display:flex;flex-direction:column;align-items:flex-start;gap:3px;border:2px solid #fff;background:#000;color:#fff;padding:6px 9px;font-size:13px;font-weight:700;min-height:46px;text-align:left}
+.opt small{font-size:11px;font-weight:400;color:inherit;opacity:.75}
+.opt[aria-checked="true"]{background:var(--yellow);border-color:var(--yellow);color:#000}
+.opt svg{display:block}
+
+/* ---------- full screen button and mode ---------- */
+.fsb{position:absolute;z-index:3;top:12px;right:max(16px,calc(env(safe-area-inset-right) / var(--s,1) + 6px));
+  width:28px;height:28px;padding:0;display:grid;place-items:center;border:2px solid #fff;background:#000;color:#fff}
+.fsb .ex{display:none}
+.fsb[aria-pressed="true"]{background:var(--yellow);border-color:var(--yellow);color:#000}
+.fsb[aria-pressed="true"] .en{display:none}
+.fsb[aria-pressed="true"] .ex{display:block}
+.fsbar,.fstop,.fswheels{display:none}
+body.fs .top,body.fs .osc{display:none}
+body.fs .fsbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 5px;min-height:34px;padding-right:44px}
+body.fs .fsbar .seg button{min-height:29px;padding:0 6px;font-size:12px}
+body.fs .fsbar .tog,body.fs .fsbar .play{min-height:27px;padding:0 6px;font-size:11.5px}
+body.fs .fsbar #holdT{position:relative;margin-left:14px}
+body.fs .fsbar #holdT::before{content:"";position:absolute;left:-10px;top:-5px;bottom:-5px;width:2px;background:var(--muted)}   /* divider between the drum kit and Hold */
+body.fs .fsbar .hf{width:72px}
+body.fs .fsbar .rate.arpr{width:72px}
+body.fs .fsbar .slider{gap:4px}
+body.fs .fsbar .dz{width:48px}
+/* landscape full screen: exit button top left, controls under it, chords on the left, the strum plate standing up on the right */
+body.fs.mode-wide .app{grid-template-columns:minmax(0,1fr) 25%;grid-template-rows:auto auto minmax(0,1fr) auto;
+  grid-template-areas:"top plate" "bar plate" "chords plate" "wheels plate"}
+body.fs.mode-wide .fstop{grid-area:top}
+body.fs.mode-wide .fswheels{grid-area:wheels}
+body.fs.mode-wide .fsbar{grid-area:bar;padding-right:0}
+body.fs.mode-wide .chords{grid-area:chords}
+body.fs.mode-wide .plate{grid-area:plate}
+body.fs.mode-wide .cbtn{font-size:16px}
+body.fs.mode-wide .fsb{right:auto;left:max(12px,calc(env(safe-area-inset-left) / var(--s,1) + 4px))}
+body.fs.mode-wide .strips{display:flex;flex-direction:column-reverse}              /* lowest note at the bottom */
+body.fs.mode-wide .strip{flex:1 1 0;min-height:0;justify-content:flex-end;align-items:center;padding:0 12px 0 0}
+body.fs.mode-phone .app{grid-template-rows:auto minmax(0,1fr) minmax(0,1fr)}
+body.fs.mode-phone .chords{grid-template-rows:repeat(6,minmax(0,1fr))}
+
+/* ---------- full screen: top row, filter, wheels, effects bubble ---------- */
+body.fs .fstop{display:flex;align-items:center;gap:8px;min-height:46px;padding-left:44px}
+body.fs .fsgrow{flex:1}
+body.fs .fstop .slider{font-size:11px;gap:4px}
+.dlab{white-space:nowrap;margin-right:3px;font-size:10px}
+body.fs .fsdec{display:flex;flex-direction:column;gap:2px}
+body.fs .fsdec .slider{display:grid;grid-template-columns:64px auto;align-items:center;gap:4px}
+body.fs .fsdec .dlab{margin:0}
+body.fs .fsdec .dz{width:108px}
+body.fs .fxbtn{margin-left:16px}
+.fxbtn{min-width:46px;min-height:34px;padding:0 8px;font-size:18px;background:var(--yellow);border-color:var(--yellow);color:#000}
+body.fs .fsfilt{display:flex;flex-direction:column;align-items:center}
+.fl{font-size:12px;font-weight:700}
+body.fs .fsfilt .hf{width:190px}
+body.fs .fsfilt .hwrap{height:30px}
+body.fs .fsfilt input[type=range]{height:30px}
+body.fs .fsfilt input[type=range]::-webkit-slider-runnable-track{height:4px}
+body.fs .fsfilt input[type=range]::-webkit-slider-thumb{width:18px;height:30px;margin-top:-13px}
+body.fs .fsfilt input[type=range]::-moz-range-track{height:4px}
+body.fs .fsfilt input[type=range]::-moz-range-thumb{width:18px;height:30px}
+body.fs .fsfilt .hl{font-size:11px}
+body.fs .fswheels{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.wheel{position:relative;overflow:hidden;min-height:44px;border:2px solid #fff;background-color:#000;
+  background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.3) 0 2px,transparent 2px 16px);background-position:var(--gx,0px) 0;
+  touch-action:none;cursor:ew-resize;-webkit-user-select:none;user-select:none}
+.wheel:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.wfill{position:absolute;top:0;bottom:0;left:var(--l,0%);width:var(--w,0%);background:rgba(173,235,179,.45)}
+.wmark{position:absolute;top:0;bottom:0;left:50%;width:3px;margin-left:-1.5px;background:var(--yellow)}
+.wl,.wv{position:absolute;top:50%;transform:translateY(-50%);background:#000;padding:2px 6px;pointer-events:none}
+.wl{left:10px;font-size:17px;font-weight:700}
+.wv{right:10px;font-size:13px;font-variant-numeric:tabular-nums}
+.fxpop{width:max-content;max-width:calc(100% - 16px)}
+#typeBubble{z-index:7}
+.fxpop .vf{width:46px;font-size:10px}
+.fxpop .fxbody{gap:10px}
+
+/* ---------- hold Rhythm for half a second: the drum machine ---------- */
+.play{position:relative}
+.play.holding::after{content:"";position:absolute;left:0;bottom:0;height:3px;background:var(--yellow);animation:holdbar .5s linear forwards}
+@keyframes holdbar{from{width:0}to{width:100%}}
+.drums{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;gap:6px;padding:inherit;background:#000}
+.drums[hidden]{display:none}
+.drow{display:flex;align-items:center;gap:8px}
+.dgrow{flex:1}
+.dtitle{font-weight:700;font-size:15px;padding:0 6px}
+.dl{font-size:11px;color:var(--muted)}
+.dback{width:34px;height:30px;display:grid;place-items:center;padding:0}
+.dvoices{flex:1;min-height:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+.vstrip{display:flex;flex-direction:column;gap:6px;min-height:0;min-width:0;border:2px solid #fff;padding:6px}
+.mini{display:grid;grid-template-columns:repeat(16,1fr);gap:1px;height:7px;flex:none}
+.mini i{background:#2b2b2b}
+.mini i.on{background:#fff}
+.mini i.x{background:transparent;box-shadow:inset 0 0 0 1px #222}
+.vknobs{flex:none;display:flex;justify-content:space-around;gap:4px}
+.kn{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9px;color:var(--muted)}
+.vk{--v:.5;position:relative;width:28px;height:28px;border-radius:50%;background:#000;box-shadow:inset 0 0 0 2px #fff;touch-action:none;cursor:ns-resize}
+.vk.uni::after{display:none}
+.vknobs + .vknobs{margin-top:-2px}
+.vk::after{content:"";position:absolute;left:50%;top:-5px;width:2px;height:3px;margin-left:-1px;background:#fff}   /* the 0 mark */
+.vk i{position:absolute;left:50%;top:3px;width:3px;height:9px;margin-left:-1.5px;background:var(--yellow);transform-origin:50% 11px;transform:rotate(calc(-135deg + 270deg * var(--v)))}
+.vk:focus-visible{outline:3px solid var(--yellow);outline-offset:3px}
+.vfd{--v:.85;position:relative;flex:1;min-height:60px;touch-action:none;cursor:ns-resize}
+.vtrack{position:absolute;top:10px;bottom:10px;left:50%;width:3px;margin-left:-1.5px;background:#fff}
+.vthumb{position:absolute;left:50%;top:calc(10px + (100% - 20px) * (1 - var(--v)));width:70%;max-width:44px;height:20px;transform:translate(-50%,-50%);background:var(--fader)}
+.vfd:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.vsel{flex:none;min-height:32px;border:2px solid #fff;background:#000;color:#fff;font-weight:700;font-size:14px}
+.vsel[aria-pressed="true"]{background:var(--yellow);border-color:var(--yellow);color:#000}
+.vsel.hit{background:#fff;border-color:#fff;color:#000}
+.dsteps{flex:none;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:6px;height:60px}
+.sgroup{display:contents}                                  /* the groups only carry the colour now, no extra gap */
+.sgroup.g0{--c:var(--red)} .sgroup.g1{--c:var(--yellow)} .sgroup.g2{--c:var(--blue)} .sgroup.g3{--c:#fff}
+.banks{display:flex;gap:6px}
+.bnk{position:relative;width:32px;height:32px;padding:0;border:2px solid #fff;background:#000;color:#fff;font-weight:700;font-size:14px}
+.bnk[aria-pressed="true"]{background:var(--yellow);border-color:var(--yellow);color:#000}
+.bnk.chained{border-color:var(--yellow)}
+.bnk[data-ord]::before{content:attr(data-ord);position:absolute;left:3px;bottom:2px;font-size:9px;font-weight:700;line-height:1;color:var(--yellow)}
+.bnk[aria-pressed="true"][data-ord]::before{color:#000}
+.rbtn{position:relative}
+.rbtn.holding::after{content:"";position:absolute;left:0;bottom:0;height:4px;background:var(--yellow);animation:holdbar 1s linear forwards}
+.bnk.has::after{content:"";position:absolute;right:3px;top:3px;width:5px;height:5px;background:currentColor}
+.dtitle.len{color:var(--yellow)}
+.doneb{background:var(--yellow);border-color:var(--yellow);color:#000}
+@keyframes holdbar2{from{width:0}to{width:100%}}
+.stp.holding::after{content:"";position:absolute;left:0;bottom:0;height:5px;background:#fff;animation:holdbar2 2s linear forwards}
+.drums.lenmode .stp.lenon{background:var(--c);color:#000}
+.drums.lenmode .sgroup.g0 .stp.lenon{color:#fff}
+.drums.lenmode .stp.lenoff{background:#000;box-shadow:inset 0 0 0 2px #2c2c2c;color:#4a4a4a}
+.stp{position:relative;border:0;padding:0;background:#000;box-shadow:inset 0 0 0 2px var(--c);color:var(--c);font-weight:700;font-size:14px;touch-action:none}
+.stp[aria-pressed="true"]{background:var(--c);color:#000}
+.sgroup.g0 .stp[aria-pressed="true"]{color:#fff}
+.stp.now{outline:3px solid #fff}
+.stp:disabled{opacity:.22}
+
+/* ---------- start screen ---------- */
+.start{position:fixed;inset:0;display:grid;place-content:center;gap:14px;text-align:center;background:#000;z-index:5;padding:24px}
+.start h1{margin:0;font-size:clamp(34px,8vw,64px);letter-spacing:-.02em}
+.start p{margin:0;color:var(--muted);font-size:16px;max-width:30ch;margin-inline:auto;line-height:1.4}
+.start button{border:0;border-radius:0;background:var(--yellow);color:#000;font-size:20px;font-weight:700;padding:14px 28px;justify-self:center}
+.start.hide{display:none}
+.rotate{display:none;font-size:13px;color:var(--muted)}
+
+/* ============ wide screens: three columns, oscillator row underneath ============ */
+.top{display:grid;gap:8px 12px;align-items:start}
+.lcol{display:flex;flex-direction:column;gap:8px;min-width:0}
+.bt{display:flex;align-items:center;gap:12px}
+.rs,.sr{display:flex;align-items:center;gap:8px}
+body.mode-wide .top{grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"ls vol fx" "osc osc fx"}
+body.mode-wide .lcol{grid-area:ls}
+body.mode-wide .mixer{grid-area:vol;justify-self:start}
+body.mode-wide .osc{grid-area:osc}
+body.mode-wide .fx{grid-area:fx}
+body.mode-wide .ctl,body.mode-phone .lcol{display:none}
+body.mode-wide{--rail:50px}
+body.mode-wide .brand{font-size:15px}
+body.mode-wide .slider{font-size:10.5px;gap:6px}
+body.mode-wide #tempo{width:54px}
+.dz{width:46px}
+body.mode-wide .bt{gap:10px}
+body.mode-wide .tog,body.mode-wide .play{min-height:27px;font-size:11.5px;padding:0 8px}
+body.mode-wide .tog.sm{min-height:26px}
+body.mode-wide .seg button{min-height:25px;padding:0 7px;font-size:11px}
+body.mode-wide .osc .seg button{min-height:29px;font-size:13px}
+body.mode-wide .osct{display:none}
+body.mode-wide .osc{gap:6px}
+body.mode-wide .osc .seg button{padding:0 7px;font-size:12px}
+body.mode-wide .osc .tog{padding:0 8px}
+body.mode-wide .knob{width:30px;height:30px}
+body.mode-wide .knob i{top:3px;height:9px;transform-origin:50% 12px}
+body.mode-wide input[type=range]{height:22px}
+body.mode-wide input[type=range]::-webkit-slider-thumb{width:12px;height:22px;margin-top:-9.5px}
+body.mode-wide input[type=range]::-moz-range-thumb{width:12px;height:22px}
+body.mode-wide .rate{width:96px}
+body.mode-wide .rate.arpr{width:80px}
+body.mode-wide .ticks span{width:24px;font-size:8.5px}
+body.mode-wide .mixer .vf{width:36px;font-size:9px}
+body.mode-wide .fx .vf{width:38px;font-size:9px}
+body.mode-wide .hf{width:90px}
+body.mode-wide .hwrap{height:22px}
+body.mode-wide .fxbody{gap:6px}
+body.mode-wide .fxg + .fxg{padding-left:6px}
+body.mode-wide .fx{padding:6px 8px}
+body.mode-wide .typeb{min-height:20px;padding:0 5px}
+body.mode-wide .fxg .fxt{margin-bottom:4px}
+
+/* ============ phones: the compact layout ============ */
+body.mode-phone{--rail:36px}
+body.mode-phone input[type=range]{height:22px}
+body.mode-phone input[type=range]::-webkit-slider-thumb{width:12px;height:22px;margin-top:-9.5px}
+body.mode-phone input[type=range]::-moz-range-thumb{width:12px;height:22px}
+body.mode-phone .tog,body.mode-phone .play{min-height:30px;font-size:13px}
+body.mode-phone .tog.sm{min-height:24px;font-size:12px}
+body.mode-phone .seg button{min-height:26px;padding:0 7px;font-size:12px}
+body.mode-phone .typeb{min-height:20px;padding:0 4px}
+body.mode-phone .fx{align-self:start;padding:4px 8px 6px}
+body.mode-phone .hwrap{height:22px}
+body.mode-phone .ctl{gap:4px}
+body.mode-phone .row{gap:4px 6px}
+body.mode-phone .top{grid-template-columns:minmax(0,1fr) auto auto}
+.ctl{display:flex;flex-direction:column;gap:6px;min-width:0}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+body.mode-phone .tog{padding:0 7px}
+body.mode-phone .slider input{width:56px}
+body.mode-phone #tempo{width:96px}
+body.mode-phone .vf{width:28px;font-size:9.5px}
+body.mode-phone .lf{display:none}
+body.mode-phone .ls{display:inline}
+body.mode-phone .mixer .vf{width:36px}
+body.mode-phone .hf{width:60px}
+body.mode-phone .fxbody{gap:4px}
+body.mode-phone .fxg + .fxg{padding-left:4px}
+body.mode-phone .fx{padding:6px 8px}
+body.mode-phone .rate{width:96px}
+body.mode-phone .rate.arpr{width:88px}
+body.mode-phone .arpr .ticks span{width:22px;font-size:9px}
+body.mode-phone .osct{display:none}
+@media (orientation:portrait){
+  body.mode-phone .app{--s:1}
+  .rotate{display:block}
+  body.mode-phone .app{grid-template-rows:auto auto auto minmax(0,1fr)}
+  body.mode-phone .top{grid-template-columns:minmax(0,1fr)}
+  body.mode-phone .mixer{align-items:stretch}
+  body.mode-phone .mixer .fxf{justify-content:space-around}
+  body.mode-phone .fxbody{flex-wrap:wrap;justify-content:space-around;row-gap:6px}
+  body.mode-phone .osc{gap:8px}
+  body.mode-phone .osc .seg button{padding:5px 7px;font-size:12px}
+  body.mode-phone .chords{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(6,42px)}
+}
+</style>
+</head>
+<body>
+
+<div class="start" id="start">
+  <h1>CrystalChord</h1>
+  <p>Pick a chord, then slide a finger across the plate to strum.</p>
+  <button id="go">Tap to play</button>
+  <p>If you hear nothing on iPhone, turn off silent mode.</p>
+  <p class="turnhint">Turn your phone sideways so the screen reads upright.</p>
+</div>
+
+<main class="app" id="app">
+  <header class="top" id="top">
+    <div class="lcol" id="ls">
+      <div class="bt" id="bt">
+        <button class="brand" id="brand" type="button" aria-label="CrystalChord. Hold to switch the chord names between letters and Do Re Mi">CrystalChord</button>
+        <label class="slider" id="tempoL">Tempo <input type="range" id="tempo" min="60" max="180" value="108"><output id="bpm">108</output></label>
+        <label class="slider" id="decayL" title="Chord decay: shorter to the left, longer to the right. Double-tap to reset."><span class="dlab">Chord decay</span><span class="hwrap dz"><i class="zero"></i><input type="range" id="decay" min="-100" max="100" value="0" aria-label="Chord decay: shorter to the left, longer to the right. Double-tap to reset" aria-valuetext="as the preset"></span></label>
+      </div>
+      <div class="sr" id="sr">
+        <button class="play" id="play" aria-pressed="false"><span class="led" id="led"></span><span id="playLabel">Rhythm</span></button>
+        <button class="tog" id="rollB" aria-pressed="false" aria-label="Drum roll (hold)">Roll</button>
+        <div class="rate" id="rollR">
+          <input type="range" id="rollRate" min="0" max="3" step="1" value="1" aria-label="Roll speed">
+          <div class="ticks" id="ticks"><span>1/32</span><span class="on">1/16</span><span>1/8</span><span>1/4</span></div>
+        </div>
+        <label class="slider" id="decayLS" title="Strum decay: shorter to the left, longer to the right. Double-tap to reset."><span class="dlab">Strum decay</span><span class="hwrap dz"><i class="zero"></i><input type="range" id="decayS" min="-100" max="100" value="0" aria-label="Strum decay: shorter to the left, longer to the right. Double-tap to reset" aria-valuetext="as the preset"></span></label>
+      </div>
+      <div class="rs" id="rs">
+        <div class="seg" id="rhythms" role="group" aria-label="Rhythm"></div>
+        <button class="tog" id="dkitB" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Drum kit: choose the sounds of the drums" title="Choose the drum kit">Drum Kit</button>
+      </div>
+    </div>
+
+    <div class="mixer" id="mixer" role="group" aria-label="Volume">
+      <div class="fxt">Volume</div>
+      <div class="fxf">
+        <label class="vf"><span class="rail"><input type="range" id="rVol" min="0" max="100" value="85" aria-label="Rhythm volume"></span>Rhythm</label>
+        <label class="vf"><span class="rail"><input type="range" id="pVol" min="0" max="100" value="85" aria-label="Chord volume"></span>Chord</label>
+        <label class="vf"><span class="rail"><input type="range" id="sVol" min="0" max="100" value="100" aria-label="Strum volume"></span>Strum</label>
+        <label class="vf"><span class="rail"><input type="range" id="vol" min="0" max="100" value="80" aria-label="Master volume"></span>Master</label>
+      </div>
+    </div>
+
+    <section class="osc" id="osc" aria-label="Oscillator">
+      <span class="osct">Oscillator</span>
+      <div class="seg" id="presets" role="group" aria-label="Oscillator preset"></div>
+      <div class="kw">
+        <div class="knob" id="detune" role="slider" tabindex="0" aria-label="Detune" title="Drag to change. Double-tap to reset." aria-valuemin="0" aria-valuemax="40" aria-valuenow="0"><i></i></div>
+        <div class="kl"><span>Detune</span><output id="detOut">0¢</output></div>
+      </div>
+      <button class="tog" id="holdT" aria-pressed="false">Hold</button>
+      <button class="tog" id="arpT" aria-pressed="false" aria-label="Arpeggio. Hold to choose the pattern" title="Tap to switch on or off. Hold to choose the pattern.">Arp</button>
+      <div class="rate arpr" id="arpR">
+        <input type="range" id="arpSpd" min="0" max="3" step="1" value="1" aria-label="Arpeggio speed, locked to the tempo: 1/32, 1/16, 1/8 or 1/4 notes">
+        <div class="ticks" id="arpTicks"><span>1/32</span><span class="on">1/16</span><span>1/8</span><span>1/4</span></div>
+      </div>
+    </section>
+
+    <div class="fx" id="fx" role="group" aria-label="Effects">
+      <div class="fxhead">
+        <button class="tog sm" id="fxRT" aria-pressed="true" aria-label="Effects on rhythm. Hold for dry/wet per effect" title="Tap to switch on or off. Hold for dry/wet per effect.">FX Rhythm</button>
+        <button class="tog sm" id="fxMT" aria-pressed="true" aria-label="Effects on melody. Hold for dry/wet per effect" title="Tap to switch on or off. Hold for dry/wet per effect.">FX Melody</button>
+      </div>
+      <div class="fxbody">
+        <div class="fxg">
+          <div class="fxt">Delay <button class="typeb" id="dType" type="button">Echo</button></div>
+          <div class="fxf">
+            <label class="vf"><span class="rail"><input type="range" id="dMix" min="0" max="100" value="0" aria-label="Delay dry/wet"></span><b class="lf">Dry/wet</b><b class="ls">Mix</b></label>
+            <label class="vf"><span class="rail"><input type="range" id="dFb" min="0" max="100" value="40" aria-label="Delay feedback"></span><b class="lf">Feedback</b><b class="ls">Fdbk</b></label>
+            <label class="vf"><span class="rail"><input type="range" id="dTime" min="0" max="100" value="35" aria-label="Delay time"></span>Time</label>
+          </div>
+        </div>
+        <div class="fxg">
+          <div class="fxt">Reverb <button class="typeb" id="rType" type="button">Hall</button></div>
+          <div class="fxf">
+            <label class="vf"><span class="rail"><input type="range" id="rMix" min="0" max="100" value="0" aria-label="Reverb dry/wet"></span><b class="lf">Dry/wet</b><b class="ls">Mix</b></label>
+            <label class="vf"><span class="rail"><input type="range" id="rSpace" min="0" max="100" value="50" aria-label="Reverb space: room size and length"></span>Space</label>
+          </div>
+        </div>
+        <div class="fxg">
+          <div class="fxt">Grain</div>
+          <div class="fxf">
+            <label class="vf"><span class="rail"><input type="range" id="gMix" min="0" max="100" value="0" aria-label="Grain dry/wet"></span><b class="lf">Dry/wet</b><b class="ls">Mix</b></label>
+            <label class="vf"><span class="rail"><input type="range" id="gVol" min="0" max="100" value="0" aria-label="Grain volume"></span><b class="lf">Volume</b><b class="ls">Vol</b></label>
+          </div>
+        </div>
+        <div class="fxg">
+          <div class="fxt">Filter</div>
+          <div class="hf">
+            <div class="hwrap"><i class="zero"></i><input type="range" id="fFilt" min="0" max="100" value="50" aria-label="Filter: low pass to the left, off in the middle, high pass to the right"></div>
+            <div class="hl"><span>Lo</span><span>0</span><span>Hi</span></div>
+          </div>
+          <div class="hf">
+            <div class="hwrap"><input type="range" id="fMix" min="0" max="100" value="100" aria-label="Filter dry/wet"></div>
+            <div class="hl"><span>Dry</span><span>Wet</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ctl" id="ctl">
+      <div class="row" id="pr1"></div>
+      <div class="row" id="pr2"></div>
+      <div class="row" id="pr3"></div>
+      <div class="row" id="pr4"><span class="rotate">Turn your phone sideways for more room.</span></div>
+    </div>
+  </header>
+
+  <div class="fstop" id="fsTop" role="group" aria-label="Full screen controls">
+    <div class="fsdec" id="fsDec"></div>
+    <button class="tog fxbtn" id="fxBtn" type="button" aria-label="Effects. Tap to open the effect controls" title="Tap for the effect controls">FX</button>
+    <span class="fsgrow" id="fsGrow"></span>
+    <div class="fsfilt" id="fsFilt"><span class="fl">Filter</span></div>
+  </div>
+
+  <div class="fsbar" id="fsBar" role="group" aria-label="Performance controls"></div>
+
+  <section class="chords" id="chords" aria-label="Chords"></section>
+
+  <div class="fswheels" id="fsWheels">
+    <div class="wheel" id="pitchW" role="slider" tabindex="0" aria-label="Pitch bend, plus or minus 2 semitones. Springs back when let go" aria-valuemin="-200" aria-valuemax="200" aria-valuenow="0"><i class="wfill"></i><i class="wmark"></i><span class="wl">Pitch</span><output class="wv">0.0 st</output></div>
+    <div class="wheel" id="detW" role="slider" tabindex="0" aria-label="Detune. Double-tap to reset" aria-valuemin="0" aria-valuemax="40" aria-valuenow="0"><i class="wfill"></i><span class="wl">Detune</span><output class="wv">0¢</output></div>
+  </div>
+
+  <section class="plate" aria-label="Strum plate">
+    <div class="strips" id="plate"></div>
+  </section>
+
+  <section class="drums" id="drums" role="dialog" aria-label="Drum machine" hidden>
+    <div class="drow">
+      <button class="tog dback" id="dBack" type="button" aria-label="Close the drum machine" title="Back"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2L4 8l6 6M4 8h10" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      <div class="dtitle" id="dTitle">Drums</div>
+      <button class="play" id="dPlay" type="button" aria-pressed="false"><span class="led" id="dLed"></span><span id="dPlayLabel">Rhythm</span></button>
+      <label class="slider">Tempo <input type="range" id="dTempo" min="60" max="180" value="108"><output id="dBpm">108</output></label>
+      <span class="dgrow"></span>
+      <button class="tog" id="dClear" type="button" title="Clear the steps of the selected voice">Clear voice</button>
+      <button class="tog rbtn" id="dReset" type="button" title="Tap: put this bank's pattern back to how it started. Hold for a second: reset all the knobs">RESET</button>
+    </div>
+    <div class="drow">
+      <span class="dl">Kit</span><div class="seg" id="dKits" role="group" aria-label="Drum kit"></div>
+      <span class="dl">Pattern</span><div class="seg" id="dPats" role="group" aria-label="Pattern"></div>
+      <span class="dgrow"></span><span class="dl">Bank</span><div class="banks" id="dBanks" role="group" aria-label="Memory banks"></div>
+    </div>
+    <div class="dvoices" id="dVoices"></div>
+    <div class="dsteps" id="dSteps" role="group" aria-label="Steps of the selected voice"></div>
+  </section>
+
+  <button class="fsb" id="fsB" type="button" aria-pressed="false" aria-label="Full screen: show only the chords and the strum plate" title="Full screen">
+    <svg class="en" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    <svg class="ex" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+  </button>
+</main>
+
+<div class="bubble" id="bubble" role="dialog" aria-label="Dry/wet for each effect" hidden>
+  <div class="bt" id="bubTitle">Rhythm effects</div>
+  <div class="bn">Dry/wet for each effect</div>
+  <div class="bcols">
+    <div class="bcol" id="bcol0">
+      <div class="bch" id="bch0">Drums</div>
+      <label class="bs"><span>Delay</span><input type="range" id="bDelay" min="0" max="100" value="100"><output id="bDelayO">100%</output></label>
+      <label class="bs"><span>Reverb</span><input type="range" id="bReverb" min="0" max="100" value="100"><output id="bReverbO">100%</output></label>
+      <label class="bs"><span>Grain</span><input type="range" id="bGrain" min="0" max="100" value="100"><output id="bGrainO">100%</output></label>
+      <label class="bs"><span>Filter</span><input type="range" id="bFilter" min="0" max="100" value="100"><output id="bFilterO">100%</output></label>
+    </div>
+    <div class="bcol" id="bcol1" hidden>
+      <div class="bch" id="bch1">Strums</div>
+      <label class="bs"><span>Delay</span><input type="range" id="b2Delay" min="0" max="100" value="100"><output id="b2DelayO">100%</output></label>
+      <label class="bs"><span>Reverb</span><input type="range" id="b2Reverb" min="0" max="100" value="100"><output id="b2ReverbO">100%</output></label>
+      <label class="bs"><span>Grain</span><input type="range" id="b2Grain" min="0" max="100" value="100"><output id="b2GrainO">100%</output></label>
+      <label class="bs"><span>Filter</span><input type="range" id="b2Filter" min="0" max="100" value="100"><output id="b2FilterO">100%</output></label>
+    </div>
+  </div>
+</div>
+
+<div class="bubble arpb" id="arpBubble" role="dialog" aria-label="Arpeggio pattern" hidden>
+  <div class="bt">Arpeggio</div>
+  <div class="bn">Plays the chord you touch, one note at a time</div>
+  <div class="opts" id="arpOpts" role="radiogroup" aria-label="Arpeggio pattern"></div>
+</div>
+
+<div class="bubble fxpop" id="fxPop" role="dialog" aria-label="Effect controls" hidden>
+  <div class="bt">Effects</div>
+  <div id="fxPopBody"></div>
+</div>
+
+<div class="bubble" id="typeBubble" role="dialog" aria-label="Choose a type" hidden>
+  <div class="bt" id="typeTitle">Delay type</div>
+  <div class="list" id="typeList" role="radiogroup"></div>
+</div>
+
+<script>
+(() => {
+  // ---------- music data ----------
+  const PCS   = [0,7,2,9,4,11,6,1,8,3,10,5];                 // circle of fifths
+  const ROOTS = ['C','G','D','A','E','B','F♯','D♭','A♭','E♭','B♭','F'];
+  const NOTE  = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+  const QUAL  = [
+    {suf:'',  iv:[0,4,7],    cls:'maj'},
+    {suf:'m', iv:[0,3,7],    cls:'min'},
+    {suf:'7', iv:[0,4,7,10], cls:'sev'}
+  ];
+  let solfege = false;                                        // chord and note names: letters, or Do Re Mi
+  const SOL = {C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si'};
+  const nm = n => solfege ? SOL[n[0]] + n.slice(1) : n;
+  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+  const N_STRIPS = 12;
+  let cur = {col:0, q:0};
+
+  const fold = pc => pc > 5 ? pc - 12 : pc;
+  function strumNotes(){
+    const pc = PCS[cur.col], iv = QUAL[cur.q].iv, base = 48 + fold(pc), out = [];
+    for (let i = 0; i < N_STRIPS; i++) out.push(base + 12 * Math.floor(i / iv.length) + iv[i % iv.length]);
+    return out;
+  }
+  function padNotes(){
+    const pc = PCS[cur.col];
+    return QUAL[cur.q].iv.map(i => 60 + fold(pc) + i);
+  }
+
+  // ---------- rhythms ----------
+  const RHY = {
+    rock:  {name:'Rock',  tempo:108, len:16, k:[0,8,10], s:[4,12], h:[0,2,4,6,8,10,12,14]},
+    disco: {name:'Disco', tempo:118, len:16, k:[0,4,8,12], s:[4,12], h:[0,4,8,12], oh:[2,6,10,14]},
+    bossa: {name:'Bossa', tempo:96,  len:16, k:[0,6,8,14], r:[0,3,6,10,12], h:[0,2,4,6,8,10,12,14]},
+    waltz: {name:'Waltz', tempo:120, len:12, k:[0], s:[4,8], h:[0,2,4,6,8,10]},
+    ballad:{name:'Ballad',tempo:72,  len:16, k:[0,10], r:[4,12], h:[0,4,8,12]}
+  };
+  let rhythm = 'rock', tempo = 108, running = false;
+
+  // ---------- audio ----------
+  let ctx, master, stringsBus, rhythmBus, padBus, rhythmGroup, chordGroup, strumGroup, noiseBuf, compNode, fx = null;
+  let fxOnR = true, fxOnM = true;
+  let rVol = 0.85, pVol = 0.85, sVol = 1;
+  function initAudio(){
+    if (ctx) return;
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = 0.8;
+    const comp = compNode = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.ratio.value = 6;
+    master.connect(comp); comp.connect(ctx.destination);
+    rhythmGroup = ctx.createGain(); chordGroup = ctx.createGain(); strumGroup = ctx.createGain();
+
+    rhythmBus = ctx.createGain(); rhythmBus.gain.value = rVol; rhythmBus.connect(rhythmGroup);
+    padBus = ctx.createGain(); padBus.gain.value = pVol; padBus.connect(chordGroup);
+    voiceGain = VOICES.map((_, i) => { const g = ctx.createGain(); g.gain.value = voiceVol[i]; g.connect(rhythmBus); return g; });   // one level per drum voice
+
+    stringsBus = ctx.createGain(); stringsBus.gain.value = sVol;
+    const dry = ctx.createGain(); dry.gain.value = 0.75;
+    stringsBus.connect(dry); dry.connect(strumGroup);
+    [[0.013,0.35],[0.019,0.27]].forEach(([d,r]) => {
+      const dl = ctx.createDelay(0.05); dl.delayTime.value = d;
+      const lfo = ctx.createOscillator(); lfo.frequency.value = r;
+      const lg = ctx.createGain(); lg.gain.value = 0.0035;
+      lfo.connect(lg); lg.connect(dl.delayTime); lfo.start();
+      const wg = ctx.createGain(); wg.gain.value = 0.5;
+      stringsBus.connect(dl); dl.connect(wg); wg.connect(strumGroup);
+    });
+
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    buildWaves(); buildFx(); applyFx();
+  }
+
+  // ---------- effects: delay -> reverb -> grain (cassette tape) -> filter -> out ----------
+  function mixStage(build, linear = false){
+    const inn = ctx.createGain(), out = ctx.createGain(), dry = ctx.createGain(), wet = ctx.createGain(), gate = ctx.createGain();
+    inn.connect(dry); dry.connect(out); wet.connect(out);
+    gate.gain.value = 0; inn.connect(gate);                    // the effect only receives sound while it is mixed in, so an effect that is off costs almost nothing
+    const api = build(gate, wet);
+    return Object.assign({
+      in: inn, out,
+      mix(m){
+        const t = ctx.currentTime;
+        gate.gain.setTargetAtTime(m > 0.002 ? 1 : 0, t, 0.03);
+        dry.gain.setTargetAtTime(linear ? 1 - m : Math.cos(m * Math.PI / 2), t, 0.03);
+        wet.gain.setTargetAtTime(linear ? m : Math.sin(m * Math.PI / 2), t, 0.03);
+      }
+    }, api);
+  }
+  // ---- reverb: four rooms, with the Space fader scaling their length ----
+  const REV = {
+    hall:    {len: 2.8, smooth: 0.55, pow: 2.6, early: 0, mk: 1.6},
+    room:    {len: 0.9, smooth: 0.30, pow: 3.4, early: 7, mk: 2.0},
+    plate:   {len: 1.9, smooth: 0.08, pow: 2.2, early: 0, mk: 1.4},
+    shimmer: {len: 4.6, smooth: 0.45, pow: 2.0, early: 0, mk: 1.6}
+  };
+  function makeIR(type, space){
+    const p = REV[type], sr = ctx.sampleRate;
+    const sec = Math.max(0.2, Math.min(9, p.len * Math.pow(2, (space - 0.5) * 3)));   // fader at 50% is the type's own length
+    const len = Math.floor(sr * sec), b = ctx.createBuffer(2, len, sr);
+    for (let c = 0; c < 2; c++){
+      const d = b.getChannelData(c); let y = 0;
+      for (let i = 0; i < len; i++){
+        y = y * p.smooth + (Math.random() * 2 - 1) * (1 - p.smooth);
+        d[i] = y * Math.pow(1 - i / len, p.pow);
+      }
+      for (let k = 0; k < p.early; k++) d[Math.floor(Math.random() * sr * 0.05)] += (Math.random() * 2 - 1) * 0.9;   // early reflections
+      if (type === 'plate') for (let i = 0; i < sr * 0.005; i++) d[i] *= i / (sr * 0.005);
+    }
+    return b;
+  }
+  function pitchUp(inn){                                      // octave-up shifter: two delay taps whose delay falls steadily, cross-faded
+    const W = 0.1, sr = ctx.sampleRate, n = Math.round(W * sr);
+    const ramp = ctx.createBuffer(1, n, sr), win = ctx.createBuffer(1, n, sr);
+    const r = ramp.getChannelData(0), w = win.getChannelData(0);
+    for (let i = 0; i < n; i++){ const ph = i / n; r[i] = W * (1 - ph); w[i] = Math.pow(Math.sin(Math.PI * ph), 2); }
+    const out = ctx.createGain();
+    [0, 0.5].forEach(off => {
+      const dl = ctx.createDelay(0.5); dl.delayTime.value = 0;
+      const rs = ctx.createBufferSource(); rs.buffer = ramp; rs.loop = true; rs.connect(dl.delayTime); rs.start(0, off * W);
+      const g = ctx.createGain(); g.gain.value = 0;
+      const ws = ctx.createBufferSource(); ws.buffer = win; ws.loop = true; ws.connect(g.gain); ws.start(0, off * W);
+      inn.connect(dl); dl.connect(g); g.connect(out);
+    });
+    return out;
+  }
+  function reverbStage(){
+    return mixStage((inn, wet) => {
+      const pre = ctx.createGain(), mk = ctx.createGain(), shim = ctx.createGain();
+      inn.connect(pre); mk.connect(wet);
+      shim.gain.value = 0; pitchUp(inn).connect(shim); shim.connect(pre);   // shimmer adds an octave-up copy ahead of the reverb
+      let cur = null;
+      return {
+        setIR(buf){                                           // new convolver each time, cross-faded, so the swap does not click
+          const conv = ctx.createConvolver(), g = ctx.createGain(), t = ctx.currentTime;
+          conv.buffer = buf; g.gain.value = 0; pre.connect(conv); conv.connect(g); g.connect(mk);
+          g.gain.setTargetAtTime(1, t, 0.05);
+          if (cur){ const old = cur; old.g.gain.setTargetAtTime(0, t, 0.05); setTimeout(() => { try { old.conv.disconnect(); old.g.disconnect(); } catch (_) {} }, 900); }
+          cur = {conv, g};
+        },
+        setType(id){
+          const t = ctx.currentTime;
+          mk.gain.setTargetAtTime(REV[id].mk, t, 0.05);
+          shim.gain.setTargetAtTime(id === 'shimmer' ? 0.55 : 0, t, 0.05);
+        }
+      };
+    });
+  }
+  let delayType = 'echo', reverbType = 'hall', spaceAmt = 0.5, irTimer = 0;
+  function updateReverb(now){
+    clearTimeout(irTimer);
+    const go = () => {
+      if (!fx) return;
+      const buf = makeIR(reverbType, spaceAmt);
+      [fx.R.chain.reverb, fx.C.chain.reverb, fx.S.chain.reverb, fx.D.reverb].forEach(r => { r.setType(reverbType); r.setIR(buf); });
+    };
+    if (now) go(); else irTimer = setTimeout(go, 110);
+  }
+  function setReverbType(id){ reverbType = id; updateReverb(true); }
+  function setDelayType(id){ delayType = id; if (fx) [fx.R.chain.delay, fx.C.chain.delay, fx.S.chain.delay, fx.D.delay].forEach(d => d.setType(id)); }
+
+  // ---- delay: four kinds that share the time and feedback faders ----
+  function delayStage(){
+    return mixStage((inn, wet) => {
+      const subs = {}, dls = [], fbs = [];
+      const sat = () => {                                     // gentle tape saturation, unity at low level
+        const s = ctx.createWaveShaper(), c = new Float32Array(512);
+        for (let i = 0; i < 512; i++){ const x = i / 255.5 - 1; c[i] = Math.tanh(1.4 * x) / 1.4; }
+        s.curve = c; return s;
+      };
+      const kind = (id, build) => {
+        const inG = ctx.createGain(), gates = []; inG.gain.value = 0; inn.connect(inG);
+        const gate = () => { const g = ctx.createGain(); g.gain.value = 0; gates.push(g); return g; };   // closes this kind's feedback loop when it is not selected
+        const line = () => { const d = ctx.createDelay(2); d.delayTime.value = 0.45; dls.push(d); return d; };
+        const fb = () => { const f = ctx.createGain(); f.gain.value = 0.35; fbs.push(f); return f; };
+        const wobble = (d, hz, depth) => { const l = ctx.createOscillator(), g = ctx.createGain(); l.frequency.value = hz; g.gain.value = depth; l.connect(g); g.connect(d.delayTime); l.start(); };
+        build(inG, {gate, line, fb, wobble});
+        subs[id] = {inG, gates};
+      };
+      kind('echo', (inG, k) => {                              // clean repeats
+        const dl = k.line(), lp = lowpass(3200, 1), f = k.fb(), g = k.gate();
+        inG.connect(dl); dl.connect(lp); lp.connect(f); f.connect(g); g.connect(dl); lp.connect(wet);
+      });
+      kind('tape', (inG, k) => {                              // dark, wobbling, saturated repeats
+        const dl = k.line(), hp = ctx.createBiquadFilter(), lp = lowpass(2300, 0.7), s = sat(), f = k.fb(), g = k.gate();
+        hp.type = 'highpass'; hp.frequency.value = 150;
+        k.wobble(dl, 0.6, 0.0035); k.wobble(dl, 5.7, 0.0006);
+        inG.connect(dl); dl.connect(hp); hp.connect(lp); lp.connect(s); s.connect(f); f.connect(g); g.connect(dl); s.connect(wet);
+      });
+      kind('pingpong', (inG, k) => {                          // repeats bounce left, right, left
+        const dL = k.line(), dR = k.line(), lp1 = lowpass(3200, 1), lp2 = lowpass(3200, 1), f1 = k.fb(), f2 = k.fb(), g1 = k.gate(), g2 = k.gate();
+        const mg = ctx.createChannelMerger(2);
+        inG.connect(dL); dL.connect(lp1); lp1.connect(f1); f1.connect(g1); g1.connect(dR);
+        dR.connect(lp2); lp2.connect(f2); f2.connect(g2); g2.connect(dL);
+        dL.connect(mg, 0, 0); dR.connect(mg, 0, 1); mg.connect(wet);
+      });
+      kind('cloud', (inG, k) => {                             // repeats smear into a wash
+        const dl = k.line(), a1 = ctx.createBiquadFilter(), a2 = ctx.createBiquadFilter(), lp = lowpass(2600, 0.7), f = k.fb(), g = k.gate();
+        a1.type = 'allpass'; a1.frequency.value = 900; a1.Q.value = 0.7;
+        a2.type = 'allpass'; a2.frequency.value = 2100; a2.Q.value = 0.7;
+        k.wobble(dl, 0.33, 0.004);
+        inG.connect(dl); dl.connect(a1); a1.connect(a2); a2.connect(lp); lp.connect(f); f.connect(g); g.connect(dl); lp.connect(wet);
+      });
+      return {
+        time(v){ dls.forEach(d => d.delayTime.setTargetAtTime(v, ctx.currentTime, 0.08)); },
+        feedback(v){ fbs.forEach(f => f.gain.setTargetAtTime(v, ctx.currentTime, 0.03)); },
+        setType(id){
+          const t = ctx.currentTime;
+          Object.entries(subs).forEach(([k, sub]) => {
+            const on = k === id ? 1 : 0;
+            sub.inG.gain.setTargetAtTime(on, t, 0.03);
+            sub.gates.forEach(g => g.gain.setTargetAtTime(on, t, 0.03));
+          });
+        }
+      };
+    });
+  }
+
+  // grain: a cassette tape. The pitch is a little unsteady and wanders, the top end is soft, the sound is gently saturated,
+  // the hiss breathes and changes colour, and now and then there is a small dropout. One noise source and a few slow LFOs
+  // are shared by every chain, so it is cheap.
+  let tapeShared = null, tapeCurve = null, tapeTimer = 0, tapeNext = 0;
+  const tapeParts = [];
+  function tapeSources(){
+    if (tapeShared) return tapeShared;
+    const lfo = (f, depth, dest) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.value = depth; o.connect(g); g.connect(dest); o.start(); };
+    const wow = ctx.createGain();                              // the pitch wobble that every chain's delay time follows
+    lfo(0.47, 0.0006, wow); lfo(5.7, 0.00018, wow); lfo(0.13, 0.0004, wow);   // slow wow, fast flutter, and a very slow third so it never settles into a pattern
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 5200; bp.Q.value = 0.4;
+    const amp = ctx.createGain(); amp.gain.value = 0.8; const hiss = ctx.createGain();
+    lfo(0.19, 0.25, amp.gain); lfo(0.61, 0.12, amp.gain);      // the hiss breathes up and down
+    lfo(0.09, 1400, bp.frequency);                             // and its colour drifts
+    src.connect(bp); bp.connect(amp); amp.connect(hiss); src.start();
+    tapeShared = {wow, hiss};
+    return tapeShared;
+  }
+  function tapeCheck(){                                        // the slow random drift and the dropouts only run while the tape sound is in use
+    const need = tapeParts.some(p => p.m > 0.001);
+    if (need && !tapeTimer){ tapeTimer = setInterval(tapeTick, 350); tapeNext = performance.now() + 3000 + Math.random() * 5000; }
+    else if (!need && tapeTimer){ clearInterval(tapeTimer); tapeTimer = 0; tapeParts.forEach(p => p.wow.delayTime.setTargetAtTime(0.01, ctx.currentTime, 0.2)); }
+  }
+  function tapeTick(){
+    const t = ctx.currentTime, now = performance.now();
+    tapeParts.forEach(p => { if (p.m > 0.001) p.wow.delayTime.setTargetAtTime(0.01 + (Math.random() - 0.5) * 0.001 * p.m, t, 0.25); });   // the tape speed wanders
+    if (now >= tapeNext){                                      // a short dropout: the level dips for a moment
+      tapeNext = now + 3500 + Math.random() * 7500;
+      const len = 0.06 + Math.random() * 0.12;
+      tapeParts.forEach(p => { if (p.m > 0.001){ p.drop.gain.setTargetAtTime(1 - 0.5 * p.m, t, 0.008); p.drop.gain.setTargetAtTime(1, t + len, 0.03); } });
+    }
+  }
+  function tapeStage(){
+    const sh = tapeSources();
+    if (!tapeCurve){ tapeCurve = new Float32Array(512); for (let i = 0; i < 512; i++){ const x = i / 255.5 - 1; tapeCurve[i] = Math.tanh(2.2 * x) / Math.tanh(2.2); } }
+    const inn = ctx.createGain(), out = ctx.createGain(), dry = ctx.createGain(), gate = ctx.createGain(), col = ctx.createGain(), drop = ctx.createGain();
+    inn.connect(dry); dry.connect(out);
+    gate.gain.value = 0;                                       // closed while the tape sound is off, so it costs nothing
+    const wow = ctx.createDelay(0.05); wow.delayTime.value = 0.01; sh.wow.connect(wow.delayTime);
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 55;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7200; lp.Q.value = 0.5;      // a cassette's soft top end
+    const sat = ctx.createWaveShaper(); sat.curve = tapeCurve;
+    inn.connect(gate); gate.connect(wow); wow.connect(hp); hp.connect(lp); lp.connect(sat); sat.connect(drop); drop.connect(col); col.connect(out);
+    const hg = ctx.createGain(); hg.gain.value = 0; sh.hiss.connect(hg); hg.connect(out);
+    const part = {wow, drop, m: 0};
+    tapeParts.push(part);
+    return {
+      in: inn, out,
+      mix(m){
+        const t = ctx.currentTime; part.m = m;
+        dry.gain.setTargetAtTime(1 - m, t, 0.03); col.gain.setTargetAtTime(m, t, 0.03);
+        gate.gain.setTargetAtTime(m > 0.002 ? 1 : 0, t, 0.03);
+        tapeCheck();
+      },
+      noise(level){ hg.gain.setTargetAtTime(0.0175 * level, ctx.currentTime, 0.05); }
+    };
+  }
+  function makeChain(){
+    const delay = delayStage();
+    const reverb = reverbStage();
+    const tape = tapeStage();
+    const filt = mixStage((inn, wet) => {
+      const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass';  lpf.frequency.value = 20000; lpf.Q.value = 0.9;
+      const hpf = ctx.createBiquadFilter(); hpf.type = 'highpass'; hpf.frequency.value = 20;    hpf.Q.value = 0.9;
+      inn.connect(lpf); lpf.connect(hpf); hpf.connect(wet);
+      return {
+        pos(v){                      // 0 = low pass closed, 0.5 = off, 1 = high pass closed
+          const t = ctx.currentTime;
+          lpf.frequency.setTargetAtTime(v < 0.5 ? 200 * Math.pow(100, v * 2) : 20000, t, 0.03);
+          hpf.frequency.setTargetAtTime(v > 0.5 ? 20 * Math.pow(200, (v - 0.5) * 2) : 20, t, 0.03);
+        }
+      };
+    }, true);
+    delay.out.connect(reverb.in); reverb.out.connect(tape.in); tape.out.connect(filt.in);
+    return {in: delay.in, out: filt.out, delay, reverb, tape, filt};
+  }
+  function buildFx(){
+    const part = group => {
+      const chain = makeChain(), send = ctx.createGain(), by = ctx.createGain();
+      group.connect(send); group.connect(by); send.connect(chain.in); chain.out.connect(master); by.connect(master);
+      return {chain, send, by};
+    };
+    fx = {R: part(rhythmGroup), C: part(chordGroup), S: part(strumGroup)};   // rhythm, chords and strums each have their own effect chain
+    // drum voices: each one sends some of its sound to its own delay and reverb (the knobs on the drum screen); they follow the effect panel's type, time, feedback and space
+    const sDel = delayStage(), sRev = reverbStage();
+    sDel.mix(1); sRev.mix(1); sDel.out.connect(rhythmBus); sRev.out.connect(rhythmBus);
+    fx.D = {delay: sDel, reverb: sRev};
+    const makeSends = (dest, arr) => VOICES.map((_, i) => { const g = ctx.createGain(); g.gain.value = arr[i] / 100; voiceGain[i].connect(g); g.connect(dest.in); return g; });
+    sendD = makeSends(sDel, voiceDel); sendR = makeSends(sRev, voiceRev);
+    setDelayType(delayType); updateReverb(true);
+  }
+  // how much of each effect a part gets (set in the hold-for-settings bubble)
+  const bub = {R: {delay: 1, reverb: 1, grain: 1, filter: 1}, C: {delay: 1, reverb: 1, grain: 1, filter: 1}, S: {delay: 1, reverb: 1, grain: 1, filter: 1}};
+  function applyFx(){
+    if (!fx) return;
+    const v = id => document.getElementById(id).value / 100;
+    const t = ctx.currentTime;
+    [['R', fxOnR], ['C', fxOnM], ['S', fxOnM]].forEach(([g, on]) => {   // the Melody switch covers both chords and strums
+      const p = fx[g], c = p.chain, b = bub[g];
+      c.delay.mix(v('dMix') * b.delay);
+      c.delay.feedback(v('dFb') * 0.92);
+      c.delay.time(0.05 + v('dTime') * 1.15);
+      c.reverb.mix(v('rMix') * b.reverb);
+      c.tape.mix(v('gMix') * b.grain);
+      c.tape.noise(on ? v('gVol') * b.grain * 0.75 : 0);     // the hiss only sounds while this part has effects on
+      c.filt.pos(v('fFilt'));
+      c.filt.mix(v('fMix') * b.filter);
+      p.send.gain.setTargetAtTime(on ? 1 : 0, t, 0.02);
+      p.by.gain.setTargetAtTime(on ? 0 : 1, t, 0.02);
+    });
+    fx.D.delay.feedback(v('dFb') * 0.92); fx.D.delay.time(0.05 + v('dTime') * 1.15);    // the drum sends use the same delay settings
+  }
+
+  // ---------- oscillator presets ----------
+  let preset = 'crystal', detune = 0, waves = null, crushCurve = null, vibNode = null, tapeNode = null;
+  let voice = null, hold = false;
+  let decayK = 1, chordK = 1, strumK = 1;                     // note length factors from the decay sliders; 1 leaves every preset as it is
+                                                              // decayK is what the sound code reads: it follows the chord slider, and is swapped for the strum slider only while a strum note is made
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const dets = base => (detune > 0 || base > 0) ? [-(base + detune), base + detune] : [0];   // cents per copy of a note
+
+  function pulseWave(d){
+    const N = 48, re = new Float32Array(N + 1), im = new Float32Array(N + 1);
+    for (let n = 1; n <= N; n++){
+      re[n] = Math.sin(2 * Math.PI * n * d) / (Math.PI * n);
+      im[n] = (1 - Math.cos(2 * Math.PI * n * d)) / (Math.PI * n);
+    }
+    return ctx.createPeriodicWave(re, im);
+  }
+  function buildWaves(){
+    const N = 40, z = () => new Float32Array(N + 1);
+    const tronIm = z(), harpIm = z();
+    [0, 1, 0.28, 0.42, 0.1, 0.14, 0.05, 0.07].forEach((a, n) => tronIm[n] = a);          // breathy flute-and-string tape
+    for (let n = 1; n <= N; n++) harpIm[n] = Math.sin(n * Math.PI * 0.18) / Math.pow(n, 1.1);   // string plucked near one end
+    waves = {
+      p50: pulseWave(0.5),
+      tron: ctx.createPeriodicWave(z(), tronIm), harp: ctx.createPeriodicWave(z(), harpIm)
+    };
+    crushCurve = new Float32Array(4096);
+    for (let i = 0; i < 4096; i++){ const x = i / 2047.5 - 1; crushCurve[i] = Math.round(x * 15.5) / 15.5; }   // 5-bit steps: lo-fi, not harsh
+  }
+  function osc(wave, f, cents, t){
+    const o = ctx.createOscillator();
+    if (typeof wave === 'string') o.type = wave; else o.setPeriodicWave(wave);
+    o.frequency.value = f; o.detune.value = cents || 0; o.start(t);
+    bendNode().connect(o.detune);                             // the pitch wheel moves every note, including ones already sounding
+    return o;
+  }
+  function lowpass(f, q = 0.5){ const b = ctx.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = f; b.Q.value = q; return b; }
+  function crusher(){ const s = ctx.createWaveShaper(); s.curve = crushCurve; return s; }
+  function saturator(){
+    const s = ctx.createWaveShaper(), c = new Float32Array(512);
+    for (let i = 0; i < 512; i++){ const x = i / 255.5 - 1; c[i] = Math.tanh(1.7 * x) / Math.tanh(1.7); }
+    s.curve = c; return s;
+  }
+  function vibrato(){                                       // shared 5.8 Hz pitch wobble for the 8-bit voices
+    if (!vibNode){
+      const l = ctx.createOscillator(); l.frequency.value = 4.8;
+      vibNode = ctx.createGain(); vibNode.gain.value = 6; l.connect(vibNode); l.start();
+    }
+    return vibNode;
+  }
+  function tape(){                                          // shared slow wow and fast flutter for the mellotron
+    if (!tapeNode){
+      tapeNode = ctx.createGain();
+      [[0.45, 10], [7.3, 3.5]].forEach(([f, c]) => {
+        const l = ctx.createOscillator(); l.frequency.value = f;
+        const g = ctx.createGain(); g.gain.value = c; l.connect(g); g.connect(tapeNode); l.start();
+      });
+    }
+    return tapeNode;
+  }
+
+  // 8-bit, dreamy: soft square waves, 5-bit steps smoothed by a low pass, stepped fade, slow echo
+  const dreamMap = new Map();
+  function dreamSend(dest){                                   // one soft echo per destination
+    if (!dreamMap.has(dest)){
+      const inn = ctx.createGain(), dl = ctx.createDelay(1), fb = ctx.createGain(), lp = lowpass(1700, 0.4);
+      dl.delayTime.value = 0.32; fb.gain.value = 0.42;
+      inn.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(dest);
+      dreamMap.set(dest, inn);
+    }
+    return dreamMap.get(dest);
+  }
+  function blip(m, t, dur, level, dest, cut){
+    dur *= decayK;
+    const f = mtof(m), ds = dets(3), steps = 20;
+    const mix = ctx.createGain(), cr = crusher(), flt = lowpass(cut, 0.3), env = ctx.createGain(), send = ctx.createGain();
+    mix.gain.value = 1 / Math.sqrt(ds.length);
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(level, t + 0.012);
+    for (let i = 1; i < steps; i++){ const k = 1 - i / steps; env.gain.setValueAtTime(level * k * k, t + 0.012 + i * dur / steps); }
+    env.gain.setValueAtTime(0, t + 0.012 + dur);
+    ds.forEach(c => { const o = osc(waves.p50, f, c, t); vibrato().connect(o.detune); o.connect(mix); o.stop(t + dur + 0.1); });
+    const up = osc('triangle', f * 2, 0, t), ug = ctx.createGain(); ug.gain.value = 0.25; up.connect(ug); ug.connect(mix); up.stop(t + dur + 0.1);
+    mix.connect(cr); cr.connect(flt); flt.connect(env); env.connect(dest);
+    send.gain.value = 0.38; env.connect(send); send.connect(dreamSend(dest));
+  }
+  // mellotron: tape-replayed flute, wobble, tape-start pitch rise
+  function tronNote(m, t, dest, o){
+    const hold = o.hold * decayK, tau = o.tau * decayK;
+    const f = mtof(m), ds = dets(4), end = t + hold + tau * 7 + 0.3;
+    const mix = ctx.createGain(), flt = lowpass(o.cut, 0.4), sat = saturator(), env = ctx.createGain();
+    mix.gain.value = 1 / Math.sqrt(ds.length);
+    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(o.level, t + o.attack);
+    env.gain.setTargetAtTime(0.0001, t + hold, tau);
+    ds.forEach(c => {
+      const x = osc(waves.tron, f, c - 70, t);
+      x.detune.setValueAtTime(c - 70, t); x.detune.linearRampToValueAtTime(c, t + 0.1);
+      tape().connect(x.detune); x.connect(mix); x.stop(end);
+    });
+    mix.connect(flt); flt.connect(sat); sat.connect(env); env.connect(dest);
+  }
+  // harpsichord: plucked, bright, 8' + 4', jack click
+  function harpNote(m, t, bright, dest, level, decay){
+    decay *= decayK;
+    const f = mtof(m), ds = dets(0), end = t + decay + 0.1;
+    const mix = ctx.createGain(), flt = lowpass(3000 + bright * 3800, 0.6), env = ctx.createGain();
+    mix.gain.value = 1 / Math.sqrt(ds.length);
+    flt.frequency.setValueAtTime(3000 + bright * 3800, t); flt.frequency.setTargetAtTime(1500, t, decay * 0.3);
+    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(level, t + 0.002);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    ds.forEach(c => { const o = osc(waves.harp, f, c, t); o.connect(mix); o.stop(end); });
+    const o4 = osc(waves.harp, f * 2, 3, t), g4 = ctx.createGain(); g4.gain.value = 0.4; o4.connect(g4); g4.connect(mix); o4.stop(end);
+    mix.connect(flt); flt.connect(env); env.connect(dest);
+    const cs = ctx.createBufferSource(); cs.buffer = noiseBuf;
+    const cf = ctx.createBiquadFilter(); cf.type = 'highpass'; cf.frequency.value = 2500;
+    const cg = ctx.createGain(); cg.gain.setValueAtTime(0.06 * (0.5 + bright), t); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.012);
+    cs.connect(cf); cf.connect(cg); cg.connect(dest); cs.start(t, Math.random() * 0.5); cs.stop(t + 0.02);
+  }
+
+  const PR = {
+    crystal: {
+      name: 'Crystal',
+      pluck(m, t, bright, dest){
+        const f = mtof(m), ds = dets(0), ng = 1 / Math.sqrt(ds.length), end = t + 1.6 * decayK + 0.1;
+        const flt = lowpass(1200 + bright * 4800, 0.7), env = ctx.createGain();
+        env.gain.setValueAtTime(0, t);
+        env.gain.linearRampToValueAtTime(0.2 * ng, t + 0.006);
+        env.gain.exponentialRampToValueAtTime(0.0001, t + 1.6 * decayK);
+        ds.forEach(c => { const o = osc('triangle', f, c, t); o.connect(flt); o.stop(end); });
+        const o2 = osc('sine', f * 2, 0, t), g2 = ctx.createGain(); g2.gain.value = 0.35 * ng;
+        o2.connect(g2); g2.connect(flt); o2.stop(end);
+        flt.connect(env); env.connect(dest);
+      },
+      pad(){
+        const t = ctx.currentTime, chord = padNotes(), notes = [chord[0] - 12].concat(chord), ds = dets(7);
+        const out = ctx.createGain(); out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(1, t + 0.03);
+        const flt = lowpass(1900, 0.5); flt.connect(out); out.connect(padBus);
+        const oscs = [];
+        notes.forEach(m => ds.forEach(c => {
+          const o = osc('sawtooth', mtof(m), c, t), g = ctx.createGain(); g.gain.value = 0.035;
+          o.connect(g); g.connect(flt); oscs.push(o);
+        }));
+        return {stop(){ const n = ctx.currentTime; out.gain.cancelScheduledValues(n); out.gain.setTargetAtTime(0, n, 0.05 * decayK); oscs.forEach(o => o.stop(n + 0.5 * decayK)); }};
+      },
+    },
+    chip: {
+      name: '8-bit',
+      pluck(m, t, bright, dest){ blip(m, t, 0.9, 0.1, dest, 1400 + bright * 1800); },
+      pad(){                                                  // slow, soft chord with a gentle swell
+        const t = ctx.currentTime, chord = padNotes(), ds = dets(4), ng = 1 / Math.sqrt(ds.length);
+        const mix = ctx.createGain(), cr = crusher(), flt = lowpass(1500, 0.4), trem = ctx.createGain(), out = ctx.createGain(), send = ctx.createGain();
+        out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(1, t + 0.25);
+        trem.gain.value = 0.88;
+        const lfo = ctx.createOscillator(); lfo.frequency.value = 0.4; const lg = ctx.createGain(); lg.gain.value = 0.12;
+        lfo.connect(lg); lg.connect(trem.gain); lfo.start(t);
+        const oscs = [];
+        chord.forEach(m => ds.forEach(c => {
+          const o = osc(waves.p50, mtof(m), c, t); vibrato().connect(o.detune);
+          const g = ctx.createGain(); g.gain.value = 0.03 * ng; o.connect(g); g.connect(mix); oscs.push(o);
+        }));
+        const sub = osc('triangle', mtof(chord[0] - 12), 0, t), sg = ctx.createGain(); sg.gain.value = 0.1; sub.connect(sg); sg.connect(mix); oscs.push(sub);
+        mix.connect(cr); cr.connect(flt); flt.connect(trem); trem.connect(out); out.connect(padBus);
+        send.gain.value = 0.38; out.connect(send); send.connect(dreamSend(padBus));
+        return {stop(){
+          const n = ctx.currentTime; out.gain.cancelScheduledValues(n); out.gain.setTargetAtTime(0, n, 0.12 * decayK);
+          oscs.forEach(o => o.stop(n + 0.9 * decayK)); lfo.stop(n + 0.9 * decayK);
+        }};
+      },
+    },
+    tron: {
+      name: 'Mellotron',
+      pluck(m, t, bright, dest){ tronNote(m, t, dest, {level: 0.11, attack: 0.035, hold: 0.5, tau: 0.45, cut: 1500 + bright * 2800}); },
+      pad(){
+        const t = ctx.currentTime, chord = padNotes(), notes = [chord[0] - 12].concat(chord), ds = dets(5), ng = 1 / Math.sqrt(ds.length);
+        const mix = ctx.createGain(), flt = lowpass(2400, 0.4), sat = saturator(), out = ctx.createGain();
+        out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(1, t + 0.18);
+        const oscs = [];
+        notes.forEach(m => ds.forEach(c => {
+          const o = osc(waves.tron, mtof(m), c - 80, t);
+          o.detune.setValueAtTime(c - 80, t); o.detune.linearRampToValueAtTime(c, t + 0.15);
+          tape().connect(o.detune);
+          const g = ctx.createGain(); g.gain.value = 0.05 * ng; o.connect(g); g.connect(mix); oscs.push(o);
+        }));
+        const hs = ctx.createBufferSource(); hs.buffer = noiseBuf; hs.loop = true;
+        const hf = ctx.createBiquadFilter(); hf.type = 'bandpass'; hf.frequency.value = 3800; hf.Q.value = 0.6;
+        const hg = ctx.createGain(); hg.gain.value = 0.003; hs.connect(hf); hf.connect(hg); hg.connect(out); hs.start(t);
+        mix.connect(flt); flt.connect(sat); sat.connect(out); out.connect(padBus);
+        return {stop(){
+          const n = ctx.currentTime; out.gain.cancelScheduledValues(n); out.gain.setTargetAtTime(0, n, 0.09 * decayK);
+          oscs.forEach(o => o.stop(n + 0.7 * decayK)); hs.stop(n + 0.7 * decayK);
+        }};
+      },
+    },
+    harp: {
+      name: 'Harpsichord',
+      pluck(m, t, bright, dest){ harpNote(m, t, bright, dest, 0.22, clamp(2.6 - (m - 45) / 28, 0.45, 2.6)); },
+      pad(){                                                  // opening roll, then a broken chord while held
+        const t = ctx.currentTime, chord = padNotes(), low = chord[0] - 12;
+        const list = [low].concat(chord, [chord[0] + 12, chord[1] + 12]);
+        const seq = list.concat(list.slice(1, -1).reverse());
+        [low].concat(chord).forEach((m, k) => harpNote(m, t + k * 0.022, 0.7, padBus, 0.15, 1.8));
+        let i = 0, next = t + 60 / tempo / 2;
+        const sched = () => {
+          while (next < ctx.currentTime + 0.1){
+            harpNote(seq[i % seq.length], next, 0.65, padBus, 0.13, 1.3);
+            i++; next += 60 / tempo / 2;
+          }
+        };
+        const timer = setInterval(sched, 25); sched();
+        return {stop(){ clearInterval(timer); }};
+      },
+    }
+  };
+  function pluck(m, t, bright){ decayK = strumK; try { PR[preset].pluck(m, t, bright, stringsBus); } finally { decayK = chordK; } }
+  // arpeggio: plays the touched chord one note at a time with the current oscillator preset
+  let arpOn = false, arpType = 'up', arpSpeed = 1;
+  const ARP_STEPS = [0.5, 1, 2, 4];                 // note length in sixteenth-note steps: 1/32, 1/16, 1/8, 1/4
+  function arpVoice(){
+    const t = ctx.currentTime, chord = padNotes(), list = chord.concat(chord.map(n => n + 12)), L = list.length;
+    let i = 0, last = -1;
+    const pick = () => {
+      switch (arpType){
+        case 'down': return L - 1 - (i % L);
+        case 'updown': { const P = 2 * L - 2, k = i % P; return k < L ? k : P - k; }
+        case 'random': { let r; do { r = Math.floor(Math.random() * L); } while (r === last && L > 1); last = r; return r; }
+        default: return i % L;
+      }
+    };
+    let lastT = 0;
+    const play = time => { PR[preset].pluck(list[pick()], time, 0.5, padBus); i++; lastT = time; };
+    const stepLen = () => 60 / tempo / 4;                       // one sixteenth note at the current tempo
+    const gap = () => ARP_STEPS[arpSpeed] * stepLen();          // note length, so the speed always follows the tempo
+    const alignNext = after => {                                // next time after `after` that sits on the rhythm's beat grid
+      if (!running) return after + gap();
+      const d = ARP_STEPS[arpSpeed];
+      let n = nextT + (d >= 1 ? (d - (step % d)) % d : 0) * stepLen();
+      while (n <= after + 0.03) n += gap();
+      return n;
+    };
+    play(t + 0.01);                                            // first note straight away
+    let next = alignNext(t + 0.01);                            // then on the grid
+    const sched = () => { while (next < ctx.currentTime + 0.1){ play(next); next += gap(); } };
+    const timer = setInterval(sched, 25); sched();
+    return {stop(){ clearInterval(timer); }, align(){ next = alignNext(lastT); }};
+  }
+  function startVoice(owner){
+    releaseVoice(voice);
+    voice = arpOn ? arpVoice() : PR[preset].pad(); voice.owner = owner; voice.down = true;
+  }
+  // swap the sounding chord to the current mode straight away, fading the old one out under the new one
+  function restartVoice(){
+    if (!ctx || !voice) return;
+    const old = voice, fresh = arpOn ? arpVoice() : PR[preset].pad();
+    fresh.owner = old.owner; fresh.down = old.down;
+    voice = fresh;
+    old.stop();
+  }
+  function releaseVoice(v){
+    if (!v) return;
+    v.stop();
+    if (voice === v) voice = null;
+  }
+
+  // ---------- drum machine: eight voices and four drum kits ----------
+  const VOICES = ['BD', 'SD', 'RS', 'CP', 'LT', 'HT', 'CH', 'OH'];
+  const VOICE_NAMES = ['Bass drum', 'Snare', 'Rim', 'Clap', 'Low tom', 'High tom', 'Closed hat', 'Open hat'];
+  const voiceVol = [0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85];
+  const voiceDec = new Array(8).fill(0), voicePit = new Array(8).fill(0);
+  const voiceDel = new Array(8).fill(0), voiceRev = new Array(8).fill(0);   // how much of each voice goes to the delay and to the reverb, 0 (dry) to 100
+  let sendD = [], sendR = [];
+  function setSend(list, arr, i){ if (list[i]) list[i].gain.setTargetAtTime(arr[i] / 100, ctx.currentTime, 0.02); }   // knobs per voice, -100 to 100, 0 is the kit's own sound
+  let vDecay = 1, vPitch = 1;                                  // read by the building blocks below while one voice is being made
+  const clampHz = f => Math.max(20, Math.min(18000, f));
+  let voiceGain = [];
+  const banks = [0, 1, 2, 3].map(() => ({pat: VOICES.map(() => new Array(16).fill(0)), len: 16, src: null}));   // four memory banks of 16 steps
+  let chain = null, chainPos = 0;                              // chain: null, or the banks that play one after another and loop
+  let bank = 0, pat = banks[0].pat;                            // the bank on show is the bank that plays; pat[voice][step]
+
+  // building blocks: every sound is sent to the destination it is given
+  function nzb(t, dur, type, freq, q, vol, dest, rate, crush){   // a burst of filtered noise
+    dur *= vDecay; freq = clampHz(freq * vPitch);
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.playbackRate.value = (rate || 1) * Math.sqrt(vPitch);
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    if (crush){ const c = crusher(); src.connect(c); c.connect(f); } else src.connect(f);
+    f.connect(g); g.connect(dest);
+    src.start(t, Math.random() * 0.4); src.stop(t + dur + 0.02);
+  }
+  function tone(t, type, f0, f1, sweep, dur, vol, dest, crush){   // a tone that falls from f0 to f1
+    dur *= vDecay; f0 = clampHz(f0 * vPitch); f1 = clampHz(f1 * vPitch);
+    const o = ctx.createOscillator(); o.type = type;
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + sweep);
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    if (crush){ const c = crusher(); o.connect(c); c.connect(g); } else o.connect(g);
+    g.connect(dest); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function ping(t, type, f, ftype, ff, dur, vol, dest){           // a short filtered blip
+    dur *= vDecay; f = clampHz(f * vPitch); ff = clampHz(ff * vPitch);
+    const o = ctx.createOscillator(); o.type = type; o.frequency.value = f;
+    const fl = ctx.createBiquadFilter(); fl.type = ftype; fl.frequency.value = ff;
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(fl); fl.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function clap(t, v, dest, o){                                    // quick noise bursts and a tail
+    const n = o.bursts || 3, gap = o.gap || 0.012, type = o.type || 'bandpass';
+    for (let i = 0; i < n; i++) nzb(t + i * gap, 0.02, type, o.f, o.q, o.vol * v, dest, o.rate, o.crush);
+    nzb(t + n * gap, o.tail, type, o.f, o.q, o.vol * 0.8 * v, dest, o.rate, o.crush);
+  }
+  function metal(t, dur, vol, dest){                               // six square waves, high passed: a metallic tick
+    dur *= vDecay;
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = clampHz(7000 * vPitch);
+    hp.connect(g); g.connect(dest);
+    [3000, 3750, 4450, 5400, 6800, 8400].forEach(f => {
+      const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = clampHz(f * vPitch);
+      const m = ctx.createGain(); m.gain.value = 0.17; o.connect(m); m.connect(hp); o.start(t); o.stop(t + dur + 0.02);
+    });
+  }
+
+  // each kit: eight sounds, in the order BD SD RS CP LT HT CH OH, each called as (time, level, destination)
+  const KITS = {
+    crystal: [                                                     // clean and glassy: the drums the app has always had
+      (t, v, d) => tone(t, 'sine', 150, 45, 0.12, 0.28, 0.9 * v, d),
+      (t, v, d) => { nzb(t, 0.16, 'bandpass', 1900, 1, 0.45 * v, d); tone(t, 'triangle', 185, 185, 0.1, 0.1, 0.35 * v, d); },
+      (t, v, d) => ping(t, 'square', 820, 'bandpass', 1200, 0.04, 0.18 * v, d),
+      (t, v, d) => clap(t, v, d, {f: 1300, q: 0.9, vol: 0.3, tail: 0.2}),
+      (t, v, d) => tone(t, 'sine', 118, 70, 0.1, 0.38, 0.75 * v, d),
+      (t, v, d) => tone(t, 'sine', 200, 125, 0.08, 0.28, 0.65 * v, d),
+      (t, v, d) => nzb(t, 0.04, 'highpass', 7500, 1, 0.16 * v, d),
+      (t, v, d) => nzb(t, 0.16, 'highpass', 7000, 1, 0.18 * v, d)
+    ],
+    chip: [                                                        // console style: stepped, short, bit-crushed
+      (t, v, d) => tone(t, 'triangle', 170, 38, 0.1, 0.18, 0.9 * v, d, true),
+      (t, v, d) => { nzb(t, 0.12, 'bandpass', 2600, 0.8, 0.4 * v, d, 0.35, true); tone(t, 'square', 200, 150, 0.04, 0.06, 0.12 * v, d, true); },
+      (t, v, d) => tone(t, 'square', 1500, 1000, 0.02, 0.035, 0.14 * v, d, true),
+      (t, v, d) => clap(t, v, d, {f: 1900, q: 0.8, vol: 0.28, tail: 0.1, rate: 0.35, crush: true}),
+      (t, v, d) => tone(t, 'triangle', 150, 70, 0.12, 0.24, 0.8 * v, d, true),
+      (t, v, d) => tone(t, 'triangle', 260, 140, 0.08, 0.18, 0.7 * v, d, true),
+      (t, v, d) => nzb(t, 0.03, 'highpass', 6000, 0.8, 0.12 * v, d, 0.6, true),
+      (t, v, d) => nzb(t, 0.14, 'highpass', 5500, 0.8, 0.13 * v, d, 0.6, true)
+    ],
+    tron: [                                                        // warm and dusty, like drums on tape
+      (t, v, d) => { tone(t, 'sine', 105, 45, 0.16, 0.5, 0.85 * v, d); nzb(t, 0.06, 'lowpass', 140, 0.7, 0.4 * v, d); },
+      (t, v, d) => { nzb(t, 0.22, 'lowpass', 3200, 0.7, 0.3 * v, d); tone(t, 'triangle', 165, 150, 0.1, 0.14, 0.3 * v, d); nzb(t, 0.1, 'bandpass', 5000, 0.8, 0.07 * v, d); },
+      (t, v, d) => { tone(t, 'sine', 520, 480, 0.05, 0.06, 0.2 * v, d); nzb(t, 0.03, 'bandpass', 1800, 1, 0.12 * v, d); },
+      (t, v, d) => clap(t, v, d, {f: 900, q: 0.6, vol: 0.28, gap: 0.016, tail: 0.24}),
+      (t, v, d) => tone(t, 'sine', 95, 62, 0.15, 0.55, 0.75 * v, d),
+      (t, v, d) => tone(t, 'sine', 150, 100, 0.12, 0.42, 0.65 * v, d),
+      (t, v, d) => nzb(t, 0.06, 'bandpass', 5200, 0.8, 0.12 * v, d),
+      (t, v, d) => nzb(t, 0.28, 'bandpass', 5000, 0.7, 0.12 * v, d)
+    ],
+    harp: [                                                        // dry and bright: wood, snaps and metal ticks
+      (t, v, d) => { tone(t, 'sine', 92, 60, 0.06, 0.22, 0.85 * v, d); nzb(t, 0.006, 'highpass', 3000, 1, 0.3 * v, d); },
+      (t, v, d) => { nzb(t, 0.09, 'bandpass', 3200, 1.2, 0.4 * v, d); tone(t, 'sine', 260, 200, 0.04, 0.06, 0.25 * v, d); },
+      (t, v, d) => { tone(t, 'sine', 1050, 1030, 0.03, 0.07, 0.22 * v, d); tone(t, 'sine', 1700, 1680, 0.03, 0.045, 0.1 * v, d); },
+      (t, v, d) => clap(t, v, d, {f: 1500, type: 'highpass', q: 0.7, bursts: 2, gap: 0.012, vol: 0.28, tail: 0.06}),
+      (t, v, d) => { tone(t, 'sine', 140, 105, 0.05, 0.18, 0.7 * v, d); tone(t, 'sine', 280, 210, 0.05, 0.1, 0.2 * v, d); },
+      (t, v, d) => { tone(t, 'sine', 240, 180, 0.04, 0.13, 0.6 * v, d); tone(t, 'sine', 480, 360, 0.04, 0.07, 0.18 * v, d); },
+      (t, v, d) => metal(t, 0.03, 0.09 * v, d),
+      (t, v, d) => metal(t, 0.22, 0.1 * v, d)
+    ]
+  };
+  const KIT_NAME = {crystal: 'A', chip: 'B', tron: 'C', harp: 'D'};   // the four drum kits are called A to D
+  let drumKit = 'crystal';                                     // chosen with the Drum Kit button, independent of the oscillator preset
+  function hitVoice(i, t, vel = 1){
+    vDecay = Math.pow(4, voiceDec[i] / 100);                   // a quarter of the length up to four times
+    vPitch = Math.pow(2, voicePit[i] / 100);                   // down or up an octave
+    try { KITS[drumKit][i](t, vel, voiceGain[i]); } finally { vDecay = 1; vPitch = 1; }
+  }
+
+  // ---------- sequencer ----------
+  let step = 0, nextT = 0, timer = null;
+  function playStep(s, t, sd){
+    const hits = [];
+    for (let v = 0; v < VOICES.length; v++) if (pat[v][s]){ hitVoice(v, t); hits.push(v); }   // the drum machine's pattern
+    const wait = Math.max(0, (t - ctx.currentTime) * 1000);
+    if (s % 4 === 0){
+      setTimeout(() => {
+        led.classList.add('beat'); dLed.classList.add('beat');
+        setTimeout(() => { led.classList.remove('beat'); dLed.classList.remove('beat'); }, 90);
+      }, wait);
+    }
+    if (drumsOpen) setTimeout(() => showStep(s, hits), wait);
+  }
+  function tick(){
+    const sd = 60 / tempo / 4;
+    while (nextT < ctx.currentTime + 0.12){
+      if (step >= banks[bank].len) step = 0;
+      playStep(step, nextT, sd);
+      nextT += sd;
+      step = (step + 1) % banks[bank].len;                         // the sequence length of the bank on show
+      if (step === 0 && chain) advanceChain(nextT);                // a bank has played through: on to the next one in the chain
+    }
+  }
+  function advanceChain(t){
+    chainPos = (chainPos + 1) % chain.length; bank = chain[chainPos]; pat = banks[bank].pat;
+    setTimeout(() => { if (drumsOpen){ if (lenMode) setLenMode(false); refreshDrums(); } }, Math.max(0, (t - ctx.currentTime) * 1000));
+  }
+  function setRunning(on){
+    initAudio(); ctx.resume();
+    running = on;
+    if (on){
+      if (chain){ chainPos = 0; bank = chain[0]; pat = banks[bank].pat; if (drumsOpen) refreshDrums(); }   // a chain always starts from its first bank
+      step = 0; nextT = ctx.currentTime + 0.08; timer = setInterval(tick, 25);
+    }
+    else { clearInterval(timer); }
+    playBtn.setAttribute('aria-pressed', on); dPlay.setAttribute('aria-pressed', on);
+    playBtn.title = dPlay.title = on ? 'Rhythm is running. Tap to stop it' : 'Tap to start the rhythm. Hold for the drum machine';   // the label stays "Rhythm"
+    if (!on) clearPlayhead();
+    if (voice && voice.align) voice.align();                   // an arpeggio already playing snaps to the new beat grid
+  }
+
+  // ---------- UI ----------
+  const $ = id => document.getElementById(id);
+  const led = $('led'), playBtn = $('play'), playLabel = $('playLabel');
+
+  // ---------- the drum machine screen ----------
+  const drumsEl = $('drums'), dVoices = $('dVoices'), dSteps = $('dSteps'), dLed = $('dLed'), dPlay = $('dPlay');
+  let drumsOpen = false, selVoice = 0, nowStep = -1, lenMode = false;
+  const stepBtns = [], selBtns = [], miniEls = [], faderDraw = [], knobDraw = [], bankBtns = [];
+  let bHold = null;                                            // while the first bank button of a chain is held: {id, order}
+  // a round knob: drag up or down, two quick taps reset it to 0. lo is -100 for the centred knobs (decay, pitch) and 0 for the dry/wet knobs
+  function voiceKnob(el, arr, i, lo, onSet){
+    const span = 100 - lo;
+    const draw = () => {
+      el.style.setProperty('--v', (arr[i] - lo) / span);
+      el.setAttribute('aria-valuenow', arr[i]);
+      el.setAttribute('aria-valuetext', lo < 0 ? (arr[i] === 0 ? 'as the kit' : (arr[i] > 0 ? 'plus ' : 'minus ') + Math.abs(arr[i])) : (arr[i] === 0 ? 'dry' : arr[i] + ' percent wet'));
+    };
+    const set = v => { arr[i] = clamp(Math.round(v), lo, 100); draw(); if (onSet) onSet(i); };
+    let kd = null, lastTap = -1e4;
+    const yOf = e => uiPoint(e.clientX, e.clientY).y;
+    el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (_) {} kd = {y: yOf(e), v: arr[i], moved: false}; });
+    el.addEventListener('pointermove', e => {
+      if (!kd) return;
+      if (!kd.moved){ if (Math.abs(kd.y - yOf(e)) < 5) return; kd.moved = true; kd.y = yOf(e); return; }   // a tap is not a drag
+      set(kd.v + (kd.y - yOf(e)) * span / 100);
+    });
+    const end = e => {
+      if (kd && !kd.moved && e.type === 'pointerup'){
+        const now = performance.now();
+        if (now - lastTap < 380){ set(0); lastTap = -1e4; } else lastTap = now;               // two quick taps: back to 0
+      } else if (kd && kd.moved && Math.abs(arr[i]) <= 3) set(0);                              // let go near 0: settle on 0
+      kd = null;
+    };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('dblclick', () => set(0));
+    el.addEventListener('keydown', e => {
+      const k = {ArrowUp: 5, ArrowRight: 5, ArrowDown: -5, ArrowLeft: -5, PageUp: 20, PageDown: -20}[e.key];
+      if (k){ e.preventDefault(); set(arr[i] + k); } else if (e.key === 'Home'){ e.preventDefault(); set(0); }
+    });
+    draw(); return draw;
+  }
+  VOICES.forEach((name, i) => {
+    const el = document.createElement('div'); el.className = 'vstrip';
+    const knob = (kind, label) => {
+      const uni = kind === 'del' || kind === 'rev';               // delay and reverb run from dry (0) to wet; decay and pitch are centred on 0
+      return '<div class="kn"><div class="vk' + (uni ? ' uni' : '') + '" data-k="' + kind + '" role="slider" tabindex="0" aria-label="' + VOICE_NAMES[i] + ' ' + label.toLowerCase() +
+        (uni ? ' dry and wet, 0 is dry' : ', centre is 0') + '. Double-tap to reset" aria-valuemin="' + (uni ? 0 : -100) + '" aria-valuemax="100" aria-valuenow="0"><i></i></div><span>' + label + '</span></div>';
+    };
+    el.innerHTML = '<div class="mini">' + '<i></i>'.repeat(16) + '</div>' +
+      '<div class="vknobs">' + knob('dec', 'Decay') + knob('pit', 'Pitch') + '</div>' +
+      '<div class="vknobs">' + knob('del', 'Delay') + knob('rev', 'Reverb') + '</div>' +
+      '<div class="vfd" role="slider" tabindex="0" aria-label="' + VOICE_NAMES[i] + ' level" aria-valuemin="0" aria-valuemax="100"><span class="vtrack"></span><span class="vthumb"></span></div>' +
+      '<button class="vsel" type="button" aria-label="' + VOICE_NAMES[i] + '. Tap to edit its steps">' + name + '</button>';
+    dVoices.appendChild(el);
+    miniEls.push([...el.querySelectorAll('.mini i')]);
+    const fd = el.querySelector('.vfd'), sel = el.querySelector('.vsel');
+    const KNOBS = {dec: [voiceDec, -100, null], pit: [voicePit, -100, null],
+                   del: [voiceDel, 0, n => setSend(sendD, voiceDel, n)], rev: [voiceRev, 0, n => setSend(sendR, voiceRev, n)]};
+    el.querySelectorAll('.vk').forEach(k => { const [arr, lo, fn] = KNOBS[k.dataset.k]; knobDraw.push(voiceKnob(k, arr, i, lo, fn)); });
+    // level fader
+    const draw = () => { fd.style.setProperty('--v', voiceVol[i]); fd.setAttribute('aria-valuenow', Math.round(voiceVol[i] * 100)); };
+    const setV = v => { voiceVol[i] = clamp(v, 0, 1); if (voiceGain[i]) voiceGain[i].gain.setTargetAtTime(voiceVol[i], ctx.currentTime, 0.02); draw(); };
+    const fromEvent = e => {
+      const r = uiRect(fd), p = uiPoint(e.clientX, e.clientY), k = (r.bottom - r.top) / fd.offsetHeight;
+      setV(1 - ((p.y - r.top) - 10 * k) / ((r.bottom - r.top) - 20 * k));
+    };
+    let drag = false;
+    fd.addEventListener('pointerdown', e => { e.preventDefault(); try { fd.setPointerCapture(e.pointerId); } catch (_) {} drag = true; fromEvent(e); });
+    fd.addEventListener('pointermove', e => { if (drag) fromEvent(e); });
+    let fdown = null, ftap = -1e4;
+    fd.addEventListener('pointerdown', e => { fdown = {x: e.clientX, y: e.clientY}; });
+    fd.addEventListener('pointerup', e => {
+      drag = false;
+      const tap = fdown && Math.hypot(e.clientX - fdown.x, e.clientY - fdown.y) < 8; fdown = null;
+      const now = performance.now();
+      if (tap && now - ftap < 380){ ftap = -1e4; setV(0.85); } else if (tap) ftap = now;     // two quick taps: back to the original level
+    });
+    fd.addEventListener('pointercancel', () => { drag = false; fdown = null; });
+    fd.addEventListener('keydown', e => {
+      const k = {ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05, PageUp: 0.2, PageDown: -0.2}[e.key];
+      if (k){ e.preventDefault(); setV(voiceVol[i] + k); } else if (e.key === 'Home'){ e.preventDefault(); setV(0); } else if (e.key === 'End'){ e.preventDefault(); setV(1); }
+    });
+    faderDraw.push(draw); draw();
+    // pad: hear the voice and pick it for editing
+    sel.addEventListener('pointerdown', e => { e.preventDefault(); selectVoice(i); });                  // choosing a voice makes no sound
+    selBtns.push(sel);
+  });
+  for (let g = 0; g < 4; g++){                                  // sixteen steps in four groups of four
+    const grp = document.createElement('div'); grp.className = 'sgroup g' + g;
+    for (let k = 0; k < 4; k++){
+      const i = g * 4 + k, b = document.createElement('button');
+      b.type = 'button'; b.className = 'stp'; b.dataset.i = i; b.textContent = i + 1;
+      grp.appendChild(b); stepBtns.push(b);
+    }
+    dSteps.appendChild(grp);
+  }
+  function drawSteps(){
+    const len = banks[bank].len;
+    stepBtns.forEach((b, i) => {
+      b.setAttribute('aria-pressed', !!pat[selVoice][i]);
+      b.disabled = !lenMode && i >= len;                         // steps past the end of the sequence are switched off
+      b.classList.toggle('lenon', lenMode && i < len); b.classList.toggle('lenoff', lenMode && i >= len);
+      b.setAttribute('aria-label', lenMode ? 'Step ' + (i + 1) + ', ' + (i < len ? 'inside' : 'outside') + ' the sequence. Choose it to make the sequence ' + (i + 1) + ' steps long'
+                                           : 'Step ' + (i + 1) + ', ' + VOICE_NAMES[selVoice] + (pat[selVoice][i] ? ', on' : ', off'));
+    });
+  }
+  function drawMini(v){ const len = banks[bank].len; miniEls[v].forEach((e, k) => { e.classList.toggle('on', !!pat[v][k] && k < len); e.classList.toggle('x', k >= len); }); }
+  const bankHas = i => banks[i].pat.some(r => r.some(x => x));
+  function drawBanks(){
+    const order = bHold ? bHold.order : chain;                   // the order being built, or the chain that is playing
+    bankBtns.forEach((b, i) => {
+      b.setAttribute('aria-pressed', i === bank); b.classList.toggle('has', bankHas(i));
+      const pos = order ? order.map((n, k) => n === i ? k + 1 : 0).filter(Boolean) : [];
+      b.classList.toggle('chained', pos.length > 0);
+      if (pos.length) b.dataset.ord = pos.join('\u00B7'); else delete b.dataset.ord;
+    });
+  }
+  function syncPatterns(){ ['rhythms', 'dPats'].forEach(id => $(id).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.id === banks[bank].src))); }
+  function refreshDrums(){ VOICES.forEach((_, v) => drawMini(v)); drawSteps(); drawBanks(); syncPatterns(); faderDraw.forEach(f => f()); knobDraw.forEach(f => f()); selBtns.forEach((b, k) => b.setAttribute('aria-pressed', k === selVoice)); }
+  function selectVoice(i){ selVoice = i; selBtns.forEach((b, k) => b.setAttribute('aria-pressed', k === i)); drawSteps(); }
+  function setStep(i, val){ if (i >= banks[bank].len) return; pat[selVoice][i] = val; drawSteps(); drawMini(selVoice); drawBanks(); save(); }
+
+  // sequence length mode: hold a step for two seconds, then touch or slide over the steps; the last one touched is the last step of the sequence
+  function setLenMode(on){
+    lenMode = on; drumsEl.classList.toggle('lenmode', on);
+    const c = $('dClear'); c.textContent = on ? 'Done' : 'Clear voice'; c.classList.toggle('doneb', on);
+    const t = $('dTitle'); t.textContent = on ? 'Sequence length' : 'Drums'; t.classList.toggle('len', on);
+    drawSteps();
+  }
+  function setLen(n){
+    banks[bank].len = clamp(n, 1, 16);
+    if (step >= banks[bank].len) step = 0;
+    VOICES.forEach((_, v) => drawMini(v)); drawSteps(); save();
+  }
+  let paint = null, holdTimer = null, holdBtn = null, holdIdx = -1, holdPrev = 0, lenDrag = false;
+  function cancelHold(){ if (holdTimer){ clearTimeout(holdTimer); holdTimer = null; } if (holdBtn){ holdBtn.classList.remove('holding'); holdBtn = null; } }
+  const padAt = e => { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.closest ? el.closest('.stp') : null; };
+  dSteps.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.stp'); if (!b) return;
+    e.preventDefault(); try { dSteps.setPointerCapture(e.pointerId); } catch (_) {}
+    const i = +b.dataset.i;
+    if (lenMode){ lenDrag = true; setLen(i + 1); return; }
+    if (b.disabled) return;
+    holdIdx = i; holdPrev = pat[selVoice][i]; paint = holdPrev ? 0 : 1;
+    setStep(i, paint);                                           // no sound here: steps only sound while the rhythm is running
+    holdBtn = b; b.classList.add('holding');
+    holdTimer = setTimeout(() => {                               // held for two seconds: sequence length mode
+      holdTimer = null; b.classList.remove('holding'); holdBtn = null;
+      setStep(holdIdx, holdPrev); paint = null;                  // undo the toggle the touch made
+      setLenMode(true); lenDrag = true; setLen(holdIdx + 1);
+    }, 2000);
+  });
+  dSteps.addEventListener('pointermove', e => {
+    const b = padAt(e);
+    if (lenDrag){ if (b) setLen(+b.dataset.i + 1); return; }
+    if (paint === null) return;
+    if (b && +b.dataset.i !== holdIdx) cancelHold();             // moved to another step: this is a paint stroke, not a hold
+    if (b && !b.disabled && pat[selVoice][+b.dataset.i] !== paint) setStep(+b.dataset.i, paint);
+  });
+  const stepsEnd = () => { cancelHold(); paint = null; lenDrag = false; };
+  dSteps.addEventListener('pointerup', stepsEnd);
+  dSteps.addEventListener('pointercancel', stepsEnd);
+  $('dClear').addEventListener('click', () => {
+    if (lenMode){ setLenMode(false); return; }
+    pat[selVoice].fill(0); drawSteps(); drawMini(selVoice); drawBanks(); save();
+  });
+
+  // memory banks: four sections of 16 steps. A quick tap shows a bank (and plays it) so it can be edited.
+  // Hold the first bank and tap others while holding: when you let go they play one after another in a loop.
+  [0, 1, 2, 3].forEach(i => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'bnk'; b.textContent = i + 1; b.setAttribute('aria-label', 'Memory bank ' + (i + 1));
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {}
+      if (!bHold) bHold = {id: e.pointerId, order: [i]};                                       // the first one held starts the chain
+      else if (e.pointerId !== bHold.id && bHold.order.length < 16) bHold.order.push(i);       // buttons tapped meanwhile follow in order
+      drawBanks();
+    });
+    b.addEventListener('pointerup', e => {
+      if (!bHold || e.pointerId !== bHold.id) return;
+      const order = bHold.order; bHold = null;
+      if (order.length > 1) setChain(order); else setBank(order[0]);                           // held alone: just show that bank
+    });
+    b.addEventListener('pointercancel', e => { if (bHold && e.pointerId === bHold.id){ bHold = null; drawBanks(); } });
+    b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); setBank(i); } });
+    $('dBanks').appendChild(b); bankBtns.push(b);
+  });
+  function setBank(i){                                           // one bank on its own: leaves any chain
+    if (lenMode) setLenMode(false);
+    chain = null; chainPos = 0;
+    bank = i; pat = banks[i].pat;
+    if (step >= banks[i].len) step = 0;
+    refreshDrums(); save();
+  }
+  function setChain(order){
+    if (lenMode) setLenMode(false);
+    chain = order.slice();
+    if (running){ chainPos = -1; }                               // the bank playing now finishes, then the chain starts from its first bank
+    else { chainPos = 0; bank = chain[0]; pat = banks[bank].pat; step = 0; }
+    refreshDrums(); save();
+  }
+
+  // the banks are remembered on this device automatically
+  const STORE_KEY = 'crystalchord.banks.v1';
+  let saveTimer = 0;
+  function saveState(){
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({bank, chain, banks: banks.map(b => ({len: b.len, src: b.src, pat: b.pat}))})); } catch (_) {}
+  }
+  function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(saveState, 250); }
+  function restoreState(){
+    try {
+      const d = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      if (!d || !Array.isArray(d.banks) || d.banks.length !== 4) return false;
+      const ok = d.banks.every(b => b && Number.isInteger(b.len) && b.len >= 1 && b.len <= 16 && (b.src === null || !!RHY[b.src]) &&
+        Array.isArray(b.pat) && b.pat.length === 8 && b.pat.every(r => Array.isArray(r) && r.length === 16));
+      if (!ok) return false;
+      d.banks.forEach((b, i) => { banks[i].len = b.len; banks[i].src = b.src; b.pat.forEach((r, v) => r.forEach((x, k) => { banks[i].pat[v][k] = x ? 1 : 0; })); });
+      chain = Array.isArray(d.chain) && d.chain.length > 1 && d.chain.every(n => Number.isInteger(n) && n >= 0 && n < 4) ? d.chain : null;
+      bank = chain ? chain[0] : (Number.isInteger(d.bank) && d.bank >= 0 && d.bank < 4 ? d.bank : 0);
+      chainPos = 0; pat = banks[bank].pat;
+      return true;
+    } catch (_) { return false; }
+  }
+
+  // RESET: a tap puts this bank's pattern back to how it started; holding for a second resets every drum knob
+  function resetPattern(){
+    if (lenMode) setLenMode(false);
+    const src = banks[bank].src;
+    if (src) loadPattern(src);                                   // back to the preset it came from
+    else { pat.forEach(r => r.fill(0)); banks[bank].len = 16; if (step >= 16) step = 0; refreshDrums(); }
+    save();
+  }
+  function resetKnobs(){
+    [voiceDec, voicePit, voiceDel, voiceRev].forEach(a => a.fill(0));
+    VOICES.forEach((_, i) => { setSend(sendD, voiceDel, i); setSend(sendR, voiceRev, i); });
+    knobDraw.forEach(f => f());
+    const r = $('dReset'); r.textContent = 'Knobs reset'; setTimeout(() => { r.textContent = 'RESET'; }, 900);
+  }
+  const dReset = $('dReset');
+  let resetTimer = null, resetLong = false;
+  const resetRelease = () => { if (resetTimer){ clearTimeout(resetTimer); resetTimer = null; } dReset.classList.remove('holding'); };
+  dReset.addEventListener('pointerdown', () => {
+    resetLong = false; resetRelease(); dReset.classList.add('holding');
+    resetTimer = setTimeout(() => { resetTimer = null; resetLong = true; dReset.classList.remove('holding'); resetKnobs(); }, 1000);
+  });
+  dReset.addEventListener('pointerup', () => { if (resetLong){ resetLong = false; return; } if (resetTimer){ resetRelease(); resetPattern(); } });
+  dReset.addEventListener('pointercancel', resetRelease);
+  dReset.addEventListener('pointerleave', resetRelease);
+  dReset.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); resetPattern(); } });
+  function setKit(id){ drumKit = id; $('dKits').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.id === id)); }
+  function loadPattern(id){                                      // the rhythm presets are the starting patterns
+    const R = RHY[id]; pat.forEach(r => r.fill(0));
+    [[0, R.k], [1, R.s], [2, R.r], [6, R.h], [7, R.oh]].forEach(([v, arr]) => (arr || []).forEach(st => { if (st < 16) pat[v][st] = 1; }));
+    banks[bank].len = R.len; banks[bank].src = id;               // it goes into the bank on show
+    if (step >= R.len) step = 0;
+    refreshDrums(); save();
+  }
+  function showStep(s, hits){                                    // playhead and a flash on each voice that sounds
+    if (!drumsOpen || !running) return;
+    if (nowStep >= 0) stepBtns[nowStep].classList.remove('now');
+    nowStep = s; stepBtns[s].classList.add('now');
+    hits.forEach(v => { selBtns[v].classList.add('hit'); setTimeout(() => selBtns[v].classList.remove('hit'), 110); });
+  }
+  function clearPlayhead(){ if (nowStep >= 0) stepBtns[nowStep].classList.remove('now'); nowStep = -1; }
+  function openDrums(){ closePop(); drumsOpen = true; drumsEl.hidden = false; refreshDrums(); }
+  function closeDrums(){ if (lenMode) setLenMode(false); drumsOpen = false; drumsEl.hidden = true; clearPlayhead(); }
+  $('dBack').addEventListener('click', closeDrums);
+  dPlay.addEventListener('click', () => setRunning(!running));
+
+  function syncTempo(){ ['tempo', 'dTempo'].forEach(id => { $(id).value = tempo; }); ['bpm', 'dBpm'].forEach(id => { $(id).textContent = tempo; }); }
+  $('dTempo').addEventListener('input', e => { tempo = +e.target.value; syncTempo(); });
+
+  // rhythm selector (the same choice is on the drum machine screen)
+  const rh = $('rhythms'), dPats = $('dPats');
+  function setRhythm(id){
+    const r = RHY[id];
+    rhythm = id; tempo = r.tempo; syncTempo();
+    loadPattern(id);
+  }
+  Object.entries(RHY).forEach(([id, r]) => {
+    [rh, dPats].forEach(box => {
+      const b = document.createElement('button');
+      b.textContent = r.name; b.dataset.id = id; b.setAttribute('aria-pressed', id === rhythm);
+      b.addEventListener('click', () => setRhythm(id));
+      box.appendChild(b);
+    });
+  });
+  if (restoreState()){ rhythm = banks[bank].src || rhythm; refreshDrums(); } else loadPattern(rhythm);   // the banks come back as you left them
+
+  // Rhythm button: a tap starts or stops, holding for half a second opens the drum machine
+  let playTimer = null, playLong = false;
+  const playRelease = () => { if (playTimer){ clearTimeout(playTimer); playTimer = null; } playBtn.classList.remove('holding'); };
+  playBtn.addEventListener('pointerdown', () => {
+    playLong = false; playRelease(); playBtn.classList.add('holding');
+    playTimer = setTimeout(() => { playTimer = null; playLong = true; playBtn.classList.remove('holding'); openDrums(); }, 500);
+  });
+  playBtn.addEventListener('pointerup', () => { if (playLong){ playLong = false; return; } if (playTimer){ playRelease(); setRunning(!running); } });
+  playBtn.addEventListener('pointercancel', playRelease);
+  playBtn.addEventListener('pointerleave', playRelease);
+  playBtn.addEventListener('contextmenu', e => { e.preventDefault(); playRelease(); });
+  playBtn.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); setRunning(!running); }
+    else if (e.key === 'ArrowDown'){ e.preventDefault(); openDrums(); }
+  });
+  $('tempo').addEventListener('input', e => { tempo = +e.target.value; syncTempo(); });
+  const smooth = (node, v) => node.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
+  $('rVol').addEventListener('input', e => { rVol = e.target.value / 100; if (rhythmBus) smooth(rhythmBus, rVol); });   // the drums
+  $('pVol').addEventListener('input', e => { pVol = e.target.value / 100; if (padBus) smooth(padBus, pVol); });                              // chords you touch
+  $('sVol').addEventListener('input', e => { sVol = e.target.value / 100; if (stringsBus) smooth(stringsBus, sVol); });                      // strum plate
+  // decay sliders: 0 keeps every sound as it is, left shortens, right lengthens; let go near 0 and it settles on 0, two quick taps reset it
+  function decaySlider(el, apply){
+    let raf = 0, down = null, tapAt = -1e4;
+    function set(v){
+      el.value = v; v = +el.value;
+      apply(Math.pow(4, v / 100));                            // from a quarter of the length up to four times
+      el.setAttribute('aria-valuetext', v === 0 ? 'as the preset' : (v < 0 ? 'shorter by ' : 'longer by ') + Math.abs(v));
+    }
+    function glide(){
+      const v0 = +el.value; cancelAnimationFrame(raf);
+      if (v0 === 0) return;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches){ set(0); return; }
+      const t0 = performance.now();
+      const step = now => { const k = Math.min(1, (now - t0) / 90); set(k < 1 ? Math.round(v0 * (1 - k)) : 0); if (k < 1) raf = requestAnimationFrame(step); };
+      raf = requestAnimationFrame(step);
+    }
+    el.addEventListener('input', () => set(+el.value));
+    el.addEventListener('pointerdown', e => { cancelAnimationFrame(raf); down = {x: e.clientX, y: e.clientY}; });
+    const end = e => {
+      if (!down) return;
+      const tap = e.type === 'pointerup' && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8;
+      down = null;
+      const now = performance.now();
+      if (tap && now - tapAt < 380){ tapAt = -1e4; glide(); return; }                    // second quick tap: back to 0
+      if (tap) tapAt = now;
+      if (Math.abs(+el.value) <= 4) glide();                                              // settle on 0 when let go close to it
+    };
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    el.addEventListener('dblclick', glide);
+  }
+  decaySlider($('decay'), k => { chordK = k; decayK = k; });   // chords: the held chord's release and the arpeggio
+  decaySlider($('decayS'), k => { strumK = k; });              // the strum plate
+
+  // reverb Space fader and the type buttons next to Delay and Reverb (tap to step through the four kinds)
+  $('rSpace').addEventListener('input', e => { spaceAmt = e.target.value / 100; updateReverb(false); });
+  const typeBub = $('typeBubble'), typeList = $('typeList');
+  const TYPES = {
+    delay: {btn: $('dType'), title: 'Delay type', get: () => delayType, set: setDelayType,
+      list: [['echo', 'Echo', 'Clean repeats'], ['tape', 'Tape', 'Dark, wobbling repeats'], ['pingpong', 'Ping', 'Repeats bounce left and right'], ['cloud', 'Mist', 'Repeats smear into a wash']]},
+    reverb: {btn: $('rType'), title: 'Reverb type', get: () => reverbType, set: setReverbType,
+      list: [['hall', 'Hall', 'Large and dark'], ['room', 'Room', 'Short and bright'], ['plate', 'Plate', 'Dense and bright'], ['shimmer', 'Glow', 'Long, with an octave up']]}
+  };
+  Object.values(TYPES).forEach(T => {
+    const show = () => {
+      const t = T.list.find(x => x[0] === T.get());
+      T.btn.textContent = t[1]; T.btn.setAttribute('aria-label', T.title + ': ' + t[1] + '. Tap to choose');
+    };
+    let wasOpen = false;
+    T.btn.setAttribute('aria-haspopup', 'dialog'); T.btn.setAttribute('aria-expanded', false);
+    T.btn.addEventListener('pointerdown', () => { wasOpen = popBtn === T.btn; });
+    T.btn.addEventListener('click', () => {
+      const keepFx = fxPop.hidden ? null : fxPop;
+      if (wasOpen){ wasOpen = false; closePop(keepFx); return; }   // this tap just closed the list
+      closePop(keepFx); popBtn = T.btn; T.btn.setAttribute('aria-expanded', true);
+      $('typeTitle').textContent = T.title;
+      typeList.innerHTML = '';
+      T.list.forEach(([id, name, desc]) => {
+        const b = document.createElement('button');
+        b.className = 'opt'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', id === T.get());
+        b.innerHTML = '<span>' + name + '</span><small>' + desc + '</small>';
+        b.addEventListener('click', () => { T.set(id); show(); closePop(fxPop.hidden ? null : fxPop); });
+        typeList.appendChild(b);
+      });
+      placePop(typeBub, T.btn);
+    });
+    show();
+  });
+
+  const dkitB = $('dkitB');
+  const KIT_INFO = [['crystal', 'Clean and glassy'], ['chip', 'Short, stepped and bit-crushed'], ['tron', 'Warm and dusty, like tape'], ['harp', 'Dry wood, snaps and metal ticks']];
+  let kitWasOpen = false;
+  dkitB.addEventListener('pointerdown', () => { kitWasOpen = popBtn === dkitB; });
+  dkitB.addEventListener('click', () => {
+    const keepFx = fxPop.hidden ? null : fxPop;
+    if (kitWasOpen){ kitWasOpen = false; closePop(keepFx); return; }
+    closePop(keepFx); popBtn = dkitB; dkitB.setAttribute('aria-expanded', true);
+    $('typeTitle').textContent = 'Drum kit';
+    typeList.innerHTML = '';
+    KIT_INFO.forEach(([id, desc]) => {
+      const b = document.createElement('button');
+      b.className = 'opt'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', id === drumKit);
+      b.innerHTML = '<span>' + KIT_NAME[id] + '</span><small>' + desc + '</small>';
+      b.addEventListener('click', () => { setKit(id); closePop(fxPop.hidden ? null : fxPop); });
+      typeList.appendChild(b);
+    });
+    placePop(typeBub, dkitB);
+  });
+
+  const arpTicks = [...document.querySelectorAll('#arpTicks span')];
+  $('arpSpd').addEventListener('input', e => {
+    arpSpeed = +e.target.value;
+    arpTicks.forEach((t, i) => t.classList.toggle('on', i === arpSpeed));
+    if (voice && voice.align) voice.align();                   // keep it on the beat when the note length changes
+  });
+  $('vol').addEventListener('input', e => { if (master) master.gain.value = e.target.value / 100; vol = e.target.value / 100; });
+  let vol = 0.8;
+  function doubleTapReset(el){                                   // two quick taps on a fader: back to where it started
+    let down = null, tapAt = -1e4;
+    const reset = () => { el.value = el.defaultValue; el.dispatchEvent(new Event('input')); };
+    el.addEventListener('pointerdown', e => { down = {x: e.clientX, y: e.clientY}; });
+    const end = e => {
+      if (!down) return;
+      const tap = e.type === 'pointerup' && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8; down = null;
+      const now = performance.now();
+      if (tap && now - tapAt < 380){ tapAt = -1e4; reset(); } else if (tap) tapAt = now;
+    };
+    window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+    el.addEventListener('dblclick', reset);
+  }
+  ['rVol', 'pVol', 'sVol', 'vol'].forEach(id => doubleTapReset($(id)));
+  const tog = (id, fn) => $(id).addEventListener('click', e => {
+    const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+    e.currentTarget.setAttribute('aria-pressed', on); fn(on);
+  });
+  tog('holdT', on => { hold = on; if (!on && voice && !voice.down) releaseVoice(voice); });
+  // filter: smooth under the finger, snaps to 0 (off) when let go close to the middle
+  const filt = $('fFilt');
+  let snapRaf = 0, dragging = false;
+  const snapFilter = () => {
+    const v0 = +filt.value;
+    if (v0 === 50 || Math.abs(v0 - 50) > 5) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches){ filt.value = 50; applyFx(); return; }
+    const t0 = performance.now();
+    cancelAnimationFrame(snapRaf);
+    const step = now => {
+      const k = Math.min(1, (now - t0) / 90);
+      filt.value = k < 1 ? Math.round(v0 + (50 - v0) * k) : 50;
+      applyFx();
+      if (k < 1) snapRaf = requestAnimationFrame(step);
+    };
+    snapRaf = requestAnimationFrame(step);
+  };
+  filt.addEventListener('pointerdown', () => { dragging = true; cancelAnimationFrame(snapRaf); });
+  const dragEnd = () => { if (dragging){ dragging = false; snapFilter(); } };
+  window.addEventListener('pointerup', dragEnd);
+  window.addEventListener('pointercancel', dragEnd);
+  ['dMix','dFb','dTime','rMix','gMix','gVol','fFilt','fMix'].forEach(id => $(id).addEventListener('input', applyFx));
+
+  // popovers opened by holding a button: dry/wet bubbles for the effects, pattern picker for the arpeggio
+  const bubble = $('bubble'), arpBub = $('arpBubble'), fxPop = $('fxPop'), fxBtn = $('fxBtn');
+  let popBtn = null, bubbleFor = null;
+  const BUB_COLS = [                                           // the sliders in each column of the bubble
+    [['bDelay', 'delay'], ['bReverb', 'reverb'], ['bGrain', 'grain'], ['bFilter', 'filter']],
+    [['b2Delay', 'delay'], ['b2Reverb', 'reverb'], ['b2Grain', 'grain'], ['b2Filter', 'filter']]
+  ];
+  const BUB_PARTS = {R: [['R', 'Drums']], M: [['C', 'Chords'], ['S', 'Strums']]};   // which effect chains each bubble sets
+  function closePop(keep){
+    bubble.hidden = true; arpBub.hidden = true; typeBub.hidden = true;
+    if (keep !== fxPop) fxPop.hidden = true;
+    if (popBtn){ popBtn.setAttribute('aria-expanded', false); popBtn = null; }
+    bubbleFor = null;
+  }
+  const isTurned = () => document.body.classList.contains('turned');
+  function uiPoint(x, y){ return isTurned() ? {x: y, y: innerWidth - x} : {x, y}; }
+  function uiRect(el){
+    const r = el.getBoundingClientRect();
+    return isTurned() ? {left: r.top, right: r.bottom, top: innerWidth - r.right, bottom: innerWidth - r.left}
+                      : {left: r.left, right: r.right, top: r.top, bottom: r.bottom};
+  }
+  function placePop(el, btn){
+    el.hidden = false;
+    const app = $('app'), sc = parseFloat(app.style.getPropertyValue('--s')) || 1, u = uiRect(btn);
+    const r = {left: u.left / sc, right: u.right / sc, top: u.top / sc, bottom: u.bottom / sc};   // in the app's own units
+    const AW = app.offsetWidth, AH = app.offsetHeight, w = el.offsetWidth, h = el.offsetHeight;
+    const left = Math.max(8, Math.min(AW - w - 8, (r.left + r.right) / 2 - w / 2));
+    let top = r.bottom + 10, above = false;
+    if (top + h > AH - 8){ top = Math.max(8, r.top - h - 10); above = true; }
+    el.style.left = left + 'px'; el.style.top = top + 'px';
+    el.style.setProperty('--ax', ((r.left + r.right) / 2 - left) + 'px');
+    el.classList.toggle('above', above);
+  }
+  function openBubble(g, btn){
+    closePop();
+    bubbleFor = {g, btn}; popBtn = btn; btn.setAttribute('aria-expanded', true);
+    $('bubTitle').textContent = (g === 'R' ? 'Rhythm' : 'Melody') + ' effects';
+    const parts = BUB_PARTS[g];
+    bubble.classList.toggle('two', parts.length === 2);
+    BUB_COLS.forEach((keys, c) => {
+      $('bcol' + c).hidden = c >= parts.length;
+      if (c >= parts.length) return;
+      $('bch' + c).textContent = parts[c][1]; $('bch' + c).hidden = parts.length === 1;     // a lone column needs no heading
+      keys.forEach(([id, key]) => { $(id).value = Math.round(bub[parts[c][0]][key] * 100); $(id + 'O').textContent = $(id).value + '%'; });
+    });
+    placePop(bubble, btn);
+  }
+  BUB_COLS.forEach((keys, c) => keys.forEach(([id, key]) => $(id).addEventListener('input', e => {
+    if (!bubbleFor) return;
+    bub[BUB_PARTS[bubbleFor.g][c][0]][key] = e.target.value / 100;
+    $(id + 'O').textContent = e.target.value + '%';
+    applyFx();
+  })));
+  const popsOpen = () => !bubble.hidden || !arpBub.hidden || !typeBub.hidden || !fxPop.hidden;
+  document.addEventListener('pointerdown', e => {
+    if (popsOpen() && ![bubble, arpBub, typeBub, fxPop].some(el => el.contains(e.target))) closePop();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (popsOpen()) closePop(); else if (drumsOpen) closeDrums(); else if (document.body.classList.contains('fs')) setFull(false);
+  });
+
+  // tap = switch on or off, hold = open the popover
+  function holdButton(b, toggle, open){
+    let timer = null, long = false;
+    const clear = () => { if (timer){ clearTimeout(timer); timer = null; } };
+    b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', false);
+    b.addEventListener('pointerdown', () => { long = false; clear(); timer = setTimeout(() => { timer = null; long = true; open(); }, 380); });
+    b.addEventListener('pointerup', () => { if (long){ long = false; return; } if (timer){ clear(); toggle(); } });
+    b.addEventListener('pointercancel', clear);
+    b.addEventListener('pointerleave', clear);
+    b.addEventListener('contextmenu', e => { e.preventDefault(); clear(); long = true; open(); });
+    b.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); toggle(); }
+      else if (e.key === 'ArrowDown'){ e.preventDefault(); open(); }
+    });
+  }
+  const fxToggle = (b, g) => () => {
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    b.setAttribute('aria-pressed', on);
+    if (g === 'R') fxOnR = on; else fxOnM = on;
+    applyFx();
+  };
+  holdButton($('fxRT'), fxToggle($('fxRT'), 'R'), () => openBubble('R', $('fxRT')));
+  holdButton($('fxMT'), fxToggle($('fxMT'), 'M'), () => openBubble('M', $('fxMT')));
+
+  // FX button (full screen): hold it to open the effect controls
+  const openFx = () => { closePop(); popBtn = fxBtn; fxBtn.setAttribute('aria-expanded', true); placePop(fxPop, fxBtn); };
+  let fxWasOpen = false;                                       // a tap opens the effect controls straight away, and a second tap closes them
+  fxBtn.setAttribute('aria-haspopup', 'dialog'); fxBtn.setAttribute('aria-expanded', false);
+  fxBtn.addEventListener('pointerdown', () => { fxWasOpen = !fxPop.hidden; });
+  fxBtn.addEventListener('click', e => {
+    const wasOpen = e.detail === 0 ? !fxPop.hidden : fxWasOpen;   // detail 0: pressed with the keyboard
+    if (wasOpen) closePop(); else openFx();
+  });
+
+  // arpeggio button
+  const arpB = $('arpT'), arpOpts = $('arpOpts');
+  const setArp = on => { const changed = on !== arpOn; arpOn = on; arpB.setAttribute('aria-pressed', on); if (changed) restartVoice(); };
+  const syncArpOpts = () => arpOpts.querySelectorAll('.opt').forEach(b => b.setAttribute('aria-checked', b.dataset.id === arpType));
+  holdButton(arpB, () => setArp(!arpOn), () => { closePop(); popBtn = arpB; arpB.setAttribute('aria-expanded', true); syncArpOpts(); placePop(arpBub, arpB); });
+  [['up', 'Up', [0, 1, 2, 3, 4, 5]], ['down', 'Down', [5, 4, 3, 2, 1, 0]],
+   ['updown', 'Up-down', [0, 2, 4, 5, 3, 1]], ['random', 'Random', [2, 5, 1, 4, 0, 3]]].forEach(([id, name, hs]) => {
+    const pts = hs.map((h, i) => [4 + i * 6.8, 14 - h * 2.4]);
+    const dots = pts.map(p => '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.7" fill="currentColor"/>').join('');
+    const b = document.createElement('button');
+    b.className = 'opt'; b.dataset.id = id; b.setAttribute('role', 'radio');
+    b.innerHTML = '<span>' + name + '</span><svg width="42" height="16" viewBox="0 0 42 16" aria-hidden="true"><polyline points="' +
+      pts.map(p => p.join(',')).join(' ') + '" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".6"/>' + dots + '</svg>';
+    b.addEventListener('click', () => { arpType = id; setArp(true); syncArpOpts(); });
+    arpOpts.appendChild(b);
+  });
+  syncArpOpts();
+
+  // full screen: only the chords and the strum plate, with the exit button in the corner
+  const fsB = $('fsB'), fsBar = $('fsBar');
+  let fsHome = [];                                            // where each control in the bar came from
+  function toFsBar(){
+    const top = $('fsTop');
+    const moves = [                                           // [control, where it goes, placed before]
+      [$('decayL'), $('fsDec'), null], [$('decayLS'), $('fsDec'), null],
+      [$('fxRT'), top, $('fsGrow')], [$('fxMT'), top, $('fsGrow')],
+      [$('fFilt').closest('.hf'), $('fsFilt'), null],
+      [$('play'), fsBar, null], [$('presets'), fsBar, null], [$('dkitB'), fsBar, null], [$('holdT'), fsBar, null], [$('arpT'), fsBar, null], [$('arpR'), fsBar, null],
+      [document.querySelector('.fxbody'), $('fxPopBody'), null]
+    ];
+    fsHome = moves.map(([el]) => ({el, parent: el.parentNode, next: el.nextSibling}));
+    moves.forEach(([el, parent, before]) => parent.insertBefore(el, before));
+  }
+  function fromFsBar(){
+    fsHome.slice().reverse().forEach(h => h.parent.insertBefore(h.el, h.next && h.next.parentNode === h.parent ? h.next : null));
+    fsHome = [];
+  }
+  function setFull(on){
+    closePop();
+    if (on === document.body.classList.contains('fs')) return;
+    if (on){ document.body.classList.add('fs'); toFsBar(); } else { fromFsBar(); document.body.classList.remove('fs'); }
+    fsB.setAttribute('aria-pressed', on);
+    fsB.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen: show only the chords and the strum plate');
+    fsB.title = on ? 'Exit full screen' : 'Full screen';
+  }
+  fsB.addEventListener('click', () => setFull(!document.body.classList.contains('fs')));
+
+  // two layouts share the same controls: wide screens get two columns, phones the compact stack
+  const mqPortrait = matchMedia('(orientation: portrait)'), mqTouch = matchMedia('(pointer: coarse)');
+  const DESIGN_W = 1000, DESIGN_H = 430;                         // the layout is drawn at about 1000 x 460 and scaled to fit
+  function fit(){
+    const t = mqPortrait.matches && mqTouch.matches;             // a phone held upright: draw the app a quarter turn
+    document.body.classList.toggle('turned', t);
+    const W = t ? innerHeight : innerWidth, H = t ? innerWidth : innerHeight;
+    $('app').style.setProperty('--s', Math.max(0.5, Math.min(1.6, W / DESIGN_W, H / DESIGN_H)));
+  }
+  function arrange(){
+    if (fsHome.length) fromFsBar();
+    const wide = true;                                         // always the landscape layout
+    document.body.classList.toggle('mode-wide', wide);
+    document.body.classList.toggle('mode-phone', !wide);
+    if (wide){
+      $('bt').append($('brand'), $('tempoL'), $('decayL'));
+      $('rs').append($('rhythms'), $('dkitB'));
+      $('sr').append($('play'), $('rollB'), $('rollR'), $('decayLS'));
+      $('osc').append($('holdT'), $('arpT'), $('arpR'));
+      const ctl = $('ctl');
+      ['ls', 'mixer', 'osc', 'fx'].forEach(id => $('top').insertBefore($(id), ctl));
+    } else {
+      $('pr1').append($('brand'), $('tempoL'));
+      $('pr2').append($('rhythms'));
+      $('pr3').append($('play'), $('rollB'), $('rollR'));
+      $('pr4').prepend($('holdT'), $('arpT'), $('arpR'));
+      $('app').insertBefore($('osc'), $('chords'));
+      $('top').append($('mixer'));
+      $('top').append($('fx'));
+    }
+    if (document.body.classList.contains('fs')) toFsBar();
+    fit();
+    closePop();
+  }
+  mqPortrait.addEventListener('change', fit);
+  addEventListener('resize', fit);
+  addEventListener('orientationchange', () => setTimeout(fit, 120));
+  ['bubble', 'arpBubble', 'typeBubble', 'fxPop', 'start'].forEach(id => $('app').appendChild($(id)));   // so they turn and scale with the app
+  arrange();
+
+  // oscillator presets and detune knob
+  const presetBox = $('presets'), dKits = $('dKits');
+  function setPreset(id){
+    preset = id; restartVoice();
+    presetBox.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.id === id));
+  }
+  Object.entries(PR).forEach(([id, p]) => {
+    const b = document.createElement('button');
+    b.textContent = p.name; b.dataset.id = id; b.setAttribute('aria-pressed', id === preset);
+    b.addEventListener('click', () => setPreset(id));
+    presetBox.appendChild(b);
+    const k = document.createElement('button');                 // the four drum kits share these names but are chosen on their own
+    k.textContent = KIT_NAME[id]; k.dataset.id = id; k.setAttribute('aria-label', 'Drum kit ' + KIT_NAME[id]); k.setAttribute('aria-pressed', id === drumKit);
+    k.addEventListener('click', () => setKit(id));
+    dKits.appendChild(k);
+  });
+    const knob = $('detune'), MAXDET = 40;
+  function setDetune(v){
+    detune = clamp(Math.round(v), 0, MAXDET);
+    knob.style.setProperty('--v', detune / MAXDET);
+    knob.setAttribute('aria-valuenow', detune);
+    $('detOut').textContent = detune + '¢';
+    drawDetWheel();
+  }
+  let kd = null, lastTap = -1e4;
+  const knobY = e => uiPoint(e.clientX, e.clientY).y;
+  knob.addEventListener('pointerdown', e => { e.preventDefault(); knob.setPointerCapture(e.pointerId); kd = {y: knobY(e), v: detune, moved: false}; });
+  knob.addEventListener('pointermove', e => {
+    if (!kd) return;
+    if (!kd.moved){
+      if (Math.abs(kd.y - knobY(e)) < 5) return;                // a tap is not a drag
+      kd.moved = true; kd.y = knobY(e); return;
+    }
+    setDetune(kd.v + (kd.y - knobY(e)) * MAXDET / 100);
+  });
+  const knobEnd = e => {
+    if (kd && !kd.moved && e.type === 'pointerup'){             // two quick taps reset to 0
+      const now = performance.now();
+      if (now - lastTap < 380){ setDetune(0); lastTap = -1e4; } else lastTap = now;
+    }
+    kd = null;
+  };
+  knob.addEventListener('pointerup', knobEnd);
+  knob.addEventListener('pointercancel', knobEnd);
+  knob.addEventListener('dblclick', () => setDetune(0));
+  knob.addEventListener('keydown', e => {
+    const k = {ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5}[e.key];
+    if (k){ e.preventDefault(); setDetune(detune + k); }
+    else if (e.key === 'Home'){ e.preventDefault(); setDetune(0); }
+    else if (e.key === 'End'){ e.preventDefault(); setDetune(MAXDET); }
+  });
+
+  // wheels along the bottom of the full screen view: pitch bend (springs back to the middle) and detune
+  const pitchW = $('pitchW'), detW = $('detW');
+  let bendCents = 0, bendSrc = null, bendRaf = 0;
+  function bendNode(){                                        // one shared signal, in cents, added to every melodic note
+    if (!bendSrc){ bendSrc = ctx.createConstantSource(); bendSrc.offset.value = bendCents; bendSrc.start(); }
+    return bendSrc;
+  }
+  function drawPitch(){
+    const f = bendCents / 200;
+    pitchW.style.setProperty('--l', (f >= 0 ? 50 : 50 + f * 50) + '%');
+    pitchW.style.setProperty('--w', Math.abs(f) * 50 + '%');
+    pitchW.style.setProperty('--gx', (f * 80) + 'px');
+    pitchW.querySelector('.wv').textContent = (bendCents >= 0 ? '+' : '\u2212') + (Math.abs(bendCents) / 100).toFixed(1) + ' st';
+    pitchW.setAttribute('aria-valuenow', Math.round(bendCents));
+  }
+  function setBend(c){
+    bendCents = clamp(c, -200, 200);
+    if (bendSrc) bendSrc.offset.setTargetAtTime(bendCents, ctx.currentTime, 0.012);
+    drawPitch();
+  }
+  function springBack(){
+    cancelAnimationFrame(bendRaf);
+    const c0 = bendCents, t0 = performance.now();
+    const step = now => { const k = Math.min(1, (now - t0) / 150); setBend(k < 1 ? c0 * (1 - k) * (1 - k) : 0); if (k < 1) bendRaf = requestAnimationFrame(step); };
+    bendRaf = requestAnimationFrame(step);
+  }
+  const wheelX = e => uiPoint(e.clientX, e.clientY).x;       // along the wheel, also when the app is turned
+  const wheelW = el => { const r = uiRect(el); return r.right - r.left; };
+  let pd = null;
+  pitchW.addEventListener('pointerdown', e => {
+    e.preventDefault(); try { pitchW.setPointerCapture(e.pointerId); } catch (_) {}
+    cancelAnimationFrame(bendRaf);
+    pd = {x: wheelX(e), c0: bendCents, half: wheelW(pitchW) / 2};
+  });
+  pitchW.addEventListener('pointermove', e => { if (pd) setBend(pd.c0 + (wheelX(e) - pd.x) / pd.half * 200); });
+  const pitchEnd = () => { if (pd){ pd = null; springBack(); } };
+  pitchW.addEventListener('pointerup', pitchEnd);
+  pitchW.addEventListener('pointercancel', pitchEnd);
+  pitchW.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown'){ e.preventDefault(); cancelAnimationFrame(bendRaf); setBend(bendCents - 20); }
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp'){ e.preventDefault(); cancelAnimationFrame(bendRaf); setBend(bendCents + 20); }
+  });
+  pitchW.addEventListener('keyup', e => { if (e.key.startsWith('Arrow')) springBack(); });
+
+  function drawDetWheel(){
+    const f = detune / MAXDET;
+    detW.style.setProperty('--w', f * 100 + '%');
+    detW.style.setProperty('--gx', (-f * 160) + 'px');
+    detW.querySelector('.wv').textContent = detune + '\u00A2';
+    detW.setAttribute('aria-valuenow', detune);
+  }
+  let dd = null, dwTap = -1e4;
+  detW.addEventListener('pointerdown', e => {
+    e.preventDefault(); try { detW.setPointerCapture(e.pointerId); } catch (_) {}
+    dd = {x0: wheelX(e), v0: detune, w: wheelW(detW), moved: false};
+  });
+  detW.addEventListener('pointermove', e => {
+    if (!dd) return;
+    const dx = wheelX(e) - dd.x0;
+    if (!dd.moved){ if (Math.abs(dx) < 5) return; dd.moved = true; }
+    setDetune(dd.v0 + dx / (dd.w * 0.9) * MAXDET);
+  });
+  const detEnd = e => {
+    if (dd && !dd.moved && e.type === 'pointerup'){            // two quick taps reset to 0
+      const now = performance.now();
+      if (now - dwTap < 380){ setDetune(0); dwTap = -1e4; } else dwTap = now;
+    }
+    dd = null;
+  };
+  detW.addEventListener('pointerup', detEnd);
+  detW.addEventListener('pointercancel', detEnd);
+  detW.addEventListener('keydown', e => {
+    const k = {ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5}[e.key];
+    if (k){ e.preventDefault(); setDetune(detune + k); }
+    else if (e.key === 'Home'){ e.preventDefault(); setDetune(0); }
+    else if (e.key === 'End'){ e.preventDefault(); setDetune(MAXDET); }
+  });
+  setDetune(0); drawPitch();                                  // sets the knob and the detune wheel
+
+  // drum roll: hold the Roll button; speed picks the note length
+  const ROLL_PER_BEAT = [8, 4, 2, 1];                      // 1/32, 1/16, 1/8, 1/4
+  const ticks = [...document.querySelectorAll('#ticks span')];
+  let rollRate = 1, rollTimer = null, rollNext = 0, rollStart = 0;
+  const rollB = $('rollB');
+  function rollTick(){
+    const iv = 60 / tempo / ROLL_PER_BEAT[rollRate];
+    while (rollNext < ctx.currentTime + 0.12){
+      const vel = Math.min(1, 0.5 + (rollNext - rollStart) * 0.35) * (0.88 + Math.random() * 0.2);
+      hitVoice(1, rollNext, vel);
+      rollNext += iv;
+    }
+  }
+  function rollBegin(){
+    initAudio(); ctx.resume();
+    if (rollTimer) return;
+    rollStart = rollNext = ctx.currentTime + 0.01;
+    rollTimer = setInterval(rollTick, 25); rollTick();
+    rollB.setAttribute('aria-pressed', true);
+  }
+  function rollEnd(){
+    if (rollTimer){ clearInterval(rollTimer); rollTimer = null; }
+    rollB.setAttribute('aria-pressed', false);
+  }
+  rollB.addEventListener('pointerdown', e => { e.preventDefault(); try { rollB.setPointerCapture(e.pointerId); } catch (_) {} rollBegin(); });
+  rollB.addEventListener('pointerup', rollEnd);
+  rollB.addEventListener('pointercancel', rollEnd);
+  rollB.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat){ e.preventDefault(); rollBegin(); } });
+  rollB.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') rollEnd(); });
+  $('rollRate').addEventListener('input', e => {
+    rollRate = +e.target.value;
+    ticks.forEach((t, i) => t.classList.toggle('on', i === rollRate));
+  });
+
+  // chord grid
+  const grid = $('chords'), cbtns = [];
+  const endTouch = e => {
+    if (voice && voice.owner === e.pointerId){
+      voice.down = false;
+      if (!hold) releaseVoice(voice);
+    }
+  };
+  QUAL.forEach((q, qi) => {
+    ROOTS.forEach((r, ci) => {
+      const b = document.createElement('button');
+      b.className = 'cbtn ' + q.cls;
+      b.dataset.ci = ci; b.dataset.qi = qi;
+      b.setAttribute('aria-pressed', qi === 0 && ci === 0);
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        try { b.setPointerCapture(e.pointerId); } catch (_) {}
+        cur = {col: ci, q: qi};
+        cbtns.forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });   // the last chord played stays red
+        updateLabels();
+        if (ctx){ ctx.resume(); startVoice(e.pointerId); }
+      });
+      b.addEventListener('pointerup', endTouch);
+      b.addEventListener('pointercancel', endTouch);
+      grid.appendChild(b); cbtns.push(b);
+    });
+  });
+  cbtns[0].classList.add('on');                               // C is the chord in use until you play another
+  function refreshNames(){
+    cbtns.forEach(b => {
+      const ci = +b.dataset.ci, qi = +b.dataset.qi;
+      b.textContent = nm(ROOTS[ci]) + (solfege && qi === 1 ? '\u202Fm' : QUAL[qi].suf);   // "Do m" reads better than "Dom"
+      b.setAttribute('aria-label', nm(ROOTS[ci]) + ' ' + ['major', 'minor', 'seventh'][qi]);
+    });
+  }
+  refreshNames();
+
+  // the name at the top is a hidden button: hold it to switch between letters and Do Re Mi
+  const brandB = $('brand');
+  let brandTimer = null;
+  function toggleNames(){
+    solfege = !solfege; refreshNames(); updateLabels();
+    brandB.classList.add('flash'); setTimeout(() => brandB.classList.remove('flash'), 450);
+  }
+  const brandStop = () => { if (brandTimer){ clearTimeout(brandTimer); brandTimer = null; } };
+  brandB.addEventListener('pointerdown', () => { brandStop(); brandTimer = setTimeout(() => { brandTimer = null; toggleNames(); }, 600); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => brandB.addEventListener(ev, brandStop));
+  brandB.addEventListener('contextmenu', e => e.preventDefault());
+  brandB.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); toggleNames(); } });
+
+  // strum plate
+  const plate = $('plate'), strips = [];
+  for (let i = 0; i < N_STRIPS; i++){
+    const s = document.createElement('div'); s.className = 'strip'; plate.appendChild(s); strips.push(s);
+  }
+  function updateLabels(){
+    strumNotes().forEach((m, i) => strips[i].textContent = nm(NOTE[m % 12]));
+  }
+  updateLabels();
+
+  const standing = () => document.body.classList.contains('fs') && document.body.classList.contains('mode-wide');
+  const stripAt = (x, y) => {
+    const r = uiRect(plate), p = uiPoint(x, y);
+    const f = standing() ? (r.bottom - p.y) / (r.bottom - r.top) : (p.x - r.left) / (r.right - r.left);   // standing: bottom is the lowest note
+    return Math.max(0, Math.min(N_STRIPS - 1, Math.floor(f * N_STRIPS)));
+  };
+  function hit(i, x, y, delay){
+    if (!ctx) return;
+    const r = uiRect(plate), p = uiPoint(x, y);
+    const bright = standing() ? clamp((p.x - r.left) / (r.right - r.left), 0, 1) : 1 - clamp((p.y - r.top) / (r.bottom - r.top), 0, 1);
+    pluck(strumNotes()[i], ctx.currentTime + delay, bright);
+    const el = strips[i];
+    el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit');
+  }
+  const ptr = new Map();
+  plate.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    plate.setPointerCapture(e.pointerId);
+    const i = stripAt(e.clientX, e.clientY); ptr.set(e.pointerId, i); hit(i, e.clientX, e.clientY, 0.005);
+  });
+  plate.addEventListener('pointermove', e => {
+    if (!ptr.has(e.pointerId)) return;
+    const last = ptr.get(e.pointerId), i = stripAt(e.clientX, e.clientY);
+    if (i === last) return;
+    const dir = i > last ? 1 : -1; let k = 0;
+    for (let j = last + dir; j !== i + dir; j += dir) hit(j, e.clientX, e.clientY, 0.005 + 0.012 * k++);
+    ptr.set(e.pointerId, i);
+  });
+  const end = e => ptr.delete(e.pointerId);
+  plate.addEventListener('pointerup', end);
+  plate.addEventListener('pointercancel', end);
+
+  // start overlay
+  $('go').addEventListener('click', () => {
+    try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (_) {}
+    initAudio(); ctx.resume();
+    master.gain.value = vol;
+    $('start').classList.add('hide');
+  });
+})();
+</script>
+</body>
+</html>
