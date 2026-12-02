@@ -51,7 +51,10 @@ body.turned .turnhint{display:block}
 .seg{display:flex;border:2px solid #fff}
 .seg button{border:0;border-right:2px solid #fff;background:#000;color:#fff;padding:0 10px;min-height:30px;font-size:13px;font-weight:700}
 .seg button:last-child{border-right:0}
+#presets{position:relative;touch-action:none}
+#presets button{flex:1 1 auto}
 .seg button[aria-pressed="true"]{background:var(--blue);color:#000}
+#presets button[aria-pressed="true"]{background:#FE5000;color:#000}   /* the chosen voice */
 #fxRT::after,#fxMT::after,#arpT::after,#dkitB::after{content:"\25BE";font-size:9px;margin-left:5px}
 .typeb{border:2px solid #fff;background:#000;color:#fff;font-size:10px;font-weight:700;padding:0 6px;min-height:22px;min-width:30px}
 .typeb[aria-expanded="true"]{background:var(--yellow);border-color:var(--yellow);color:#000}
@@ -108,9 +111,12 @@ input[type=range]:focus-visible{outline-offset:4px}
 
 /* ---------- chords: flat rectangles in white, blue and yellow ---------- */
 .chords{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:5px}
-.cbtn{border:0;border-radius:0;padding:0;background:var(--c);color:#000;font-weight:700;font-size:clamp(11px,1.9vw,20px);touch-action:none}
+.cbtn{position:relative;border:0;border-radius:0;padding:0;background:var(--c);color:#000;font-weight:700;font-size:clamp(11px,1.9vw,20px);touch-action:none}
 .cbtn.maj{--c:var(--white)} .cbtn.min{--c:var(--blue)} .cbtn.sev{--c:var(--yellow)}
 .cbtn.on{background:var(--red);color:#fff}
+.cbtn.layhold::after{content:"";position:absolute;left:0;bottom:0;height:5px;background:#000;animation:holdbar 4s linear forwards}
+.toast{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--white);color:#000;font-weight:700;font-size:14px;padding:8px 14px;z-index:4;pointer-events:none;white-space:nowrap}
+.toast[hidden]{display:none}
 
 /* ---------- strum plate ---------- */
 .plate{background:#000;padding:8px;box-shadow:inset 0 0 0 2px #fff;min-height:0}
@@ -163,6 +169,20 @@ body.fs .fsbar .hf{width:72px}
 body.fs .fsbar .rate.arpr{width:72px}
 body.fs .fsbar .slider{gap:4px}
 body.fs .fsbar .dz{width:48px}
+/* transpose lever: its own line under the Rhythm button */
+.fslever{order:9;flex:0 0 100%;display:flex;align-items:flex-start;gap:8px;margin-top:2px}
+.vlab{writing-mode:vertical-rl;transform:rotate(180deg);margin:0;line-height:1;color:var(--muted);align-self:flex-start;padding-top:1px}   /* the word Octave, turned to read upwards */
+.lvcol{display:flex;flex-direction:column;gap:3px}
+.lvrow{display:flex;align-items:center;gap:6px}
+.lvname{width:144px;text-align:center;font-size:10px;line-height:1;color:var(--muted)}
+.lever{position:relative;width:144px;height:34px;border:2px solid #fff;background:#000;touch-action:none;cursor:ew-resize;flex:none}
+.lever::before{content:"";position:absolute;left:50%;top:5px;bottom:5px;width:2px;margin-left:-1px;background:var(--muted)}
+.lever b{position:absolute;top:50%;transform:translateY(-52%);font-size:15px;line-height:1;color:var(--muted)}
+.lever .lm{left:8px} .lever .lp{right:8px}
+.lvh{position:absolute;top:2px;bottom:2px;left:50%;width:42px;margin-left:-21px;background:var(--blue);transform:translateX(var(--lx,0px));transition:transform .14s ease-out}
+.lever.drag .lvh{transition:none}
+.lvv{min-width:30px;font-weight:700;font-size:13px}
+.lever:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 /* landscape full screen: exit button top left, controls under it, chords on the left, the strum plate standing up on the right */
 body.fs.mode-wide .app{grid-template-columns:minmax(0,1fr) 25%;grid-template-rows:auto auto minmax(0,1fr) auto;
   grid-template-areas:"top plate" "bar plate" "chords plate" "wheels plate"}
@@ -177,6 +197,12 @@ body.fs.mode-wide .strips{display:flex;flex-direction:column-reverse}           
 body.fs.mode-wide .strip{flex:1 1 0;min-height:0;justify-content:flex-end;align-items:center;padding:0 12px 0 0}
 body.fs.mode-phone .app{grid-template-rows:auto minmax(0,1fr) minmax(0,1fr)}
 body.fs.mode-phone .chords{grid-template-rows:repeat(6,minmax(0,1fr))}
+/* the original 21-key layout: 7 columns (F C G D A E B) in even columns, major / minor / seventh rows.
+   The keys are two thirds as tall as the other layouts' and sit at the bottom of their area, which leaves more room under the top controls. */
+.chords.l7{grid-template-columns:repeat(7,minmax(0,1fr));padding-right:calc(10% - 3px);align-self:end;height:calc(66.667% + 3.333px)}
+body.mode-phone .chords.l7{grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(3,28px);height:auto}
+body.fs.mode-phone .chords.l7{grid-template-rows:repeat(3,minmax(0,1fr));height:calc(66.667% + 3.333px)}
+.cbtn.gone{position:absolute;width:0;height:0;min-width:0;overflow:hidden;opacity:0;pointer-events:none;font-size:0;padding:0;margin:0}   /* a key this layout does not use: no space, and out of sight */
 
 /* ---------- full screen: top row, filter, wheels, effects bubble ---------- */
 body.fs .fstop{display:flex;align-items:center;gap:8px;min-height:46px;padding-left:44px}
@@ -373,7 +399,7 @@ body.mode-phone .osct{display:none}
   <h1>CrystalChord</h1>
   <p>Pick a chord, then slide a finger across the plate to strum.</p>
   <button id="go">Tap to play</button>
-  <p>If you hear nothing on iPhone, turn off silent mode.</p>
+  <p>Still no sound? Turn the volume up, and check the silent switch on the side of the phone.</p>
   <p class="turnhint">Turn your phone sideways so the screen reads upright.</p>
 </div>
 
@@ -482,9 +508,28 @@ body.mode-phone .osct{display:none}
     <div class="fsfilt" id="fsFilt"><span class="fl">Filter</span></div>
   </div>
 
-  <div class="fsbar" id="fsBar" role="group" aria-label="Performance controls"></div>
+  <div class="fsbar" id="fsBar" role="group" aria-label="Performance controls">
+    <div class="fslever" id="fsLever">
+      <span class="dlab vlab">Octave</span>
+      <div class="lvcol">
+        <div class="lvrow">
+          <div class="lever" id="octL" role="slider" tabindex="0" aria-label="Chords octave lever. Move it left for an octave down, right for an octave up. It returns to the middle and keeps the octave. Tap twice for the original octave" aria-valuemin="-4" aria-valuemax="4" aria-valuenow="0" aria-valuetext="original octave"><b class="lm">−</b><b class="lp">+</b><i class="lvh"></i></div>
+          <output class="lvv" id="octV" for="octL">0</output>
+        </div>
+        <span class="lvname">Chords</span>
+      </div>
+      <div class="lvcol">
+        <div class="lvrow">
+          <div class="lever" id="octL2" role="slider" tabindex="0" aria-label="Strum octave lever. Move it left for an octave down, right for an octave up. It returns to the middle and keeps the octave. Tap twice for the original octave" aria-valuemin="-4" aria-valuemax="4" aria-valuenow="0" aria-valuetext="original octave"><b class="lm">−</b><b class="lp">+</b><i class="lvh"></i></div>
+          <output class="lvv" id="octV2" for="octL2">0</output>
+        </div>
+        <span class="lvname">Strum</span>
+      </div>
+    </div>
+  </div>
 
   <section class="chords" id="chords" aria-label="Chords"></section>
+  <div class="toast" id="toast" role="status" hidden></div>
 
   <div class="fswheels" id="fsWheels">
     <div class="wheel" id="pitchW" role="slider" tabindex="0" aria-label="Pitch bend, plus or minus 2 semitones. Springs back when let go" aria-valuemin="-200" aria-valuemax="200" aria-valuenow="0"><i class="wfill"></i><i class="wmark"></i><span class="wl">Pitch</span><output class="wv">0.0 st</output></div>
@@ -893,9 +938,14 @@ body.mode-phone .osct{display:none}
   // ---------- oscillator presets ----------
   let preset = 'crystal', detune = 0, waves = null, crushCurve = null, vibNode = null, tapeNode = null;
   let voice = null, hold = false;
+  let octC = 0, octS = 0, voiceKind = 'c';                    // transpose levers, -4 .. +4 octaves: one for the chords and arpeggio, one for the strum plate (never the drums)
+                                                              // voiceKind says which one the note being made belongs to: 'c' chords, 's' strum
   let decayK = 1, chordK = 1, strumK = 1;                     // note length factors from the decay sliders; 1 leaves every preset as it is
                                                               // decayK is what the sound code reads: it follows the chord slider, and is swapped for the strum slider only while a strum note is made
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  // How a chord rings out once its key is let go (Hold off). The Chord decay slider stretches or shortens this strongly: it is squared, so the far right
+  // keeps a chord sounding for several seconds and the far left stops it almost at once. The middle position is each voice's own release, as before.
+  const ring = base => clamp(base * decayK * decayK, 0.006, 1.0);        // time constant of the fade, in seconds
   const dets = base => (detune > 0 || base > 0) ? [-(base + detune), base + detune] : [0];   // cents per copy of a note
 
   function pulseWave(d){
@@ -911,8 +961,12 @@ body.mode-phone .osct{display:none}
     const tronIm = z(), harpIm = z();
     [0, 1, 0.28, 0.42, 0.1, 0.14, 0.05, 0.07].forEach((a, n) => tronIm[n] = a);          // breathy flute-and-string tape
     for (let n = 1; n <= N; n++) harpIm[n] = Math.sin(n * Math.PI * 0.18) / Math.pow(n, 1.1);   // string plucked near one end
+    const organIm = z(), casioIm = z();
+    [0, 1, 0.55, 0.42, 0.3, 0.24, 0.12, 0, 0.1].forEach((a, n) => organIm[n] = a);        // a reedy combo organ: bright, a little nasal
+    [[1, 1], [3, 0.5], [5, 0.28], [7, 0.2], [9, 0.12], [11, 0.08], [13, 0.05]].forEach(([n, a]) => casioIm[n] = a);   // a thin, hollow digital tone
     waves = {
-      p50: pulseWave(0.5),
+      p50: pulseWave(0.5), p30: pulseWave(0.3),
+      organ: ctx.createPeriodicWave(z(), organIm), casio: ctx.createPeriodicWave(z(), casioIm),
       tron: ctx.createPeriodicWave(z(), tronIm), harp: ctx.createPeriodicWave(z(), harpIm)
     };
     crushCurve = new Float32Array(4096);
@@ -926,6 +980,8 @@ body.mode-phone .osct{display:none}
     return o;
   }
   function lowpass(f, q = 0.5){ const b = ctx.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = f; b.Q.value = q; return b; }
+  const oK = () => Math.pow(2, voiceKind === 's' ? octS : octC);
+  function vlp(f, q){ return lowpass(f * oK(), q); }            // a voice's tone filter: its opening moves with the octave so the tone stays the same
   function crusher(){ const s = ctx.createWaveShaper(); s.curve = crushCurve; return s; }
   function saturator(){
     const s = ctx.createWaveShaper(), c = new Float32Array(512);
@@ -952,6 +1008,16 @@ body.mode-phone .osct{display:none}
 
   // 8-bit, dreamy: soft square waves, 5-bit steps smoothed by a low pass, stepped fade, slow echo
   const dreamMap = new Map();
+  let ovNode = null, cvNode = null;                           // shared pitch wobbles (cents) for the organ and the Casio
+  const lfoNode = (rate, depth) => { const l = ctx.createOscillator(); l.frequency.value = rate; const g = ctx.createGain(); g.gain.value = depth; l.connect(g); l.start(); return g; };
+  const organVib = () => ovNode || (ovNode = lfoNode(5.6, 7));
+  const casioVib = () => cvNode || (cvNode = lfoNode(5.9, 9));
+  function keyClick(t, dest){                                 // the little tick of a key on a combo organ
+    const cs = ctx.createBufferSource(); cs.buffer = noiseBuf;
+    const cf = ctx.createBiquadFilter(); cf.type = 'highpass'; cf.frequency.value = 2500;
+    const cg = ctx.createGain(); cg.gain.setValueAtTime(0.03, t); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.012);
+    cs.connect(cf); cf.connect(cg); cg.connect(dest); cs.start(t, Math.random() * 0.5); cs.stop(t + 0.02);
+  }
   function dreamSend(dest){                                   // one soft echo per destination
     if (!dreamMap.has(dest)){
       const inn = ctx.createGain(), dl = ctx.createDelay(1), fb = ctx.createGain(), lp = lowpass(1700, 0.4);
@@ -964,7 +1030,7 @@ body.mode-phone .osct{display:none}
   function blip(m, t, dur, level, dest, cut){
     dur *= decayK;
     const f = mtof(m), ds = dets(3), steps = 20;
-    const mix = ctx.createGain(), cr = crusher(), flt = lowpass(cut, 0.3), env = ctx.createGain(), send = ctx.createGain();
+    const mix = ctx.createGain(), cr = crusher(), flt = vlp(cut, 0.3), env = ctx.createGain(), send = ctx.createGain();
     mix.gain.value = 1 / Math.sqrt(ds.length);
     env.gain.setValueAtTime(0, t);
     env.gain.linearRampToValueAtTime(level, t + 0.012);
@@ -979,7 +1045,7 @@ body.mode-phone .osct{display:none}
   function tronNote(m, t, dest, o){
     const hold = o.hold * decayK, tau = o.tau * decayK;
     const f = mtof(m), ds = dets(4), end = t + hold + tau * 7 + 0.3;
-    const mix = ctx.createGain(), flt = lowpass(o.cut, 0.4), sat = saturator(), env = ctx.createGain();
+    const mix = ctx.createGain(), flt = vlp(o.cut, 0.4), sat = saturator(), env = ctx.createGain();
     mix.gain.value = 1 / Math.sqrt(ds.length);
     env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(o.level, t + o.attack);
     env.gain.setTargetAtTime(0.0001, t + hold, tau);
@@ -994,9 +1060,9 @@ body.mode-phone .osct{display:none}
   function harpNote(m, t, bright, dest, level, decay){
     decay *= decayK;
     const f = mtof(m), ds = dets(0), end = t + decay + 0.1;
-    const mix = ctx.createGain(), flt = lowpass(3000 + bright * 3800, 0.6), env = ctx.createGain();
+    const mix = ctx.createGain(), flt = vlp(3000 + bright * 3800, 0.6), env = ctx.createGain();
     mix.gain.value = 1 / Math.sqrt(ds.length);
-    flt.frequency.setValueAtTime(3000 + bright * 3800, t); flt.frequency.setTargetAtTime(1500, t, decay * 0.3);
+    flt.frequency.setValueAtTime((3000 + bright * 3800) * oK(), t); flt.frequency.setTargetAtTime(1500 * oK(), t, decay * 0.3);
     env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(level, t + 0.002);
     env.gain.exponentialRampToValueAtTime(0.0001, t + decay);
     ds.forEach(c => { const o = osc(waves.harp, f, c, t); o.connect(mix); o.stop(end); });
@@ -1013,7 +1079,7 @@ body.mode-phone .osct{display:none}
       name: 'Crystal',
       pluck(m, t, bright, dest){
         const f = mtof(m), ds = dets(0), ng = 1 / Math.sqrt(ds.length), end = t + 1.6 * decayK + 0.1;
-        const flt = lowpass(1200 + bright * 4800, 0.7), env = ctx.createGain();
+        const flt = vlp(1200 + bright * 4800, 0.7), env = ctx.createGain();
         env.gain.setValueAtTime(0, t);
         env.gain.linearRampToValueAtTime(0.2 * ng, t + 0.006);
         env.gain.exponentialRampToValueAtTime(0.0001, t + 1.6 * decayK);
@@ -1025,13 +1091,13 @@ body.mode-phone .osct{display:none}
       pad(){
         const t = ctx.currentTime, chord = padNotes(), notes = [chord[0] - 12].concat(chord), ds = dets(7);
         const out = ctx.createGain(); out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(1, t + 0.03);
-        const flt = lowpass(1900, 0.5); flt.connect(out); out.connect(padBus);
+        const flt = vlp(1900, 0.5); flt.connect(out); out.connect(padBus);
         const oscs = [];
         notes.forEach(m => ds.forEach(c => {
           const o = osc('sawtooth', mtof(m), c, t), g = ctx.createGain(); g.gain.value = 0.035;
           o.connect(g); g.connect(flt); oscs.push(o);
         }));
-        return {stop(){ const n = ctx.currentTime; out.gain.cancelScheduledValues(n); out.gain.setTargetAtTime(0, n, 0.05 * decayK); oscs.forEach(o => o.stop(n + 0.5 * decayK)); }};
+        return {stop(){ const n = ctx.currentTime, tau = ring(0.05); out.gain.cancelScheduledValues(n); out.gain.setTargetAtTime(0, n, tau); oscs.forEach(o => o.stop(n + tau * 9)); }};
       },
     },
     chip: {
@@ -1039,7 +1105,7 @@ body.mode-phone .osct{display:none}
       pluck(m, t, bright, dest){ blip(m, t, 0.9, 0.1, dest, 1400 + bright * 1800); },
       pad(){                                                  // slow, soft chord with a gentle swell
         const t = ctx.currentTime, chord = padNotes(), ds = dets(4), ng = 1 / Math.sqrt(ds.length);
-        const mix = ctx.createGain(), cr = crusher(), flt = lowpass(1500, 0.4), trem = ctx.createGain(), out = ctx.createGain(), send = ctx.createGain();
+        const mix = ctx.createGain(), cr = crusher(), flt = vlp(1500, 0.4), trem = ctx.createGain(), out = ctx.createGain(), send = ctx.createGain();
         out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(1, t + 0.25);
         trem.gain.value = 0.88;
         const lfo = ctx.createOscillator(); lfo.frequency.value = 0.4; const lg = ctx.createGain(); lg.gain.value = 0.12;
@@ -1053,8 +1119,8 @@ body.mode-phone .osct{display:none}
         mix.connect(cr); cr.connect(flt); flt.connect(trem); trem.connect(out); out.connect(padBus);
         send.gain.value = 0.38; out.connect(send); send.connect(dreamSend(padBus));
         return {stop(){
-          const n = ctx.currentTime; out.gain.cancelScheduledValues(n); out.gain.setTargetAtTime(0, n, 0.12 * decayK);
-          oscs.forEach(o => o.stop(n + 0.9 * decayK)); lfo.stop(n + 0.9 * decayK);
+          const n = ctx.currentTime, tau = ring(0.12); out.gain.cancelScheduledValues(n); out.gain.setTargetAtTime(0, n, tau);
+          oscs.forEach(o => o.stop(n + tau * 8)); lfo.stop(n + tau * 8);
         }};
       },
     },
@@ -1063,7 +1129,7 @@ body.mode-phone .osct{display:none}
       pluck(m, t, bright, dest){ tronNote(m, t, dest, {level: 0.11, attack: 0.035, hold: 0.5, tau: 0.45, cut: 1500 + bright * 2800}); },
       pad(){
         const t = ctx.currentTime, chord = padNotes(), notes = [chord[0] - 12].concat(chord), ds = dets(5), ng = 1 / Math.sqrt(ds.length);
-        const mix = ctx.createGain(), flt = lowpass(2400, 0.4), sat = saturator(), out = ctx.createGain();
+        const mix = ctx.createGain(), flt = vlp(2400, 0.4), sat = saturator(), out = ctx.createGain();
         out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(1, t + 0.18);
         const oscs = [];
         notes.forEach(m => ds.forEach(c => {
@@ -1077,8 +1143,8 @@ body.mode-phone .osct{display:none}
         const hg = ctx.createGain(); hg.gain.value = 0.003; hs.connect(hf); hf.connect(hg); hg.connect(out); hs.start(t);
         mix.connect(flt); flt.connect(sat); sat.connect(out); out.connect(padBus);
         return {stop(){
-          const n = ctx.currentTime; out.gain.cancelScheduledValues(n); out.gain.setTargetAtTime(0, n, 0.09 * decayK);
-          oscs.forEach(o => o.stop(n + 0.7 * decayK)); hs.stop(n + 0.7 * decayK);
+          const n = ctx.currentTime, tau = ring(0.09); out.gain.cancelScheduledValues(n); out.gain.setTargetAtTime(0, n, tau);
+          oscs.forEach(o => o.stop(n + tau * 8)); hs.stop(n + tau * 8);
         }};
       },
     },
@@ -1100,9 +1166,111 @@ body.mode-phone .osct{display:none}
         const timer = setInterval(sched, 25); sched();
         return {stop(){ clearInterval(timer); }};
       },
+    },
+
+    // ---- page two of the voices ----
+    // Orange: a big analogue synthesizer in the style of the 1971 film score: saws and a square, a thick low-pass filter that opens and settles
+    orange: {
+      name: 'Orange',
+      pluck(m, t, bright, dest){
+        const f = mtof(m), ds = dets(5), ng = 1 / Math.sqrt(ds.length + 1), dur = 1.5 * decayK, end = t + dur + 0.1, k = oK();
+        const f1 = vlp(1000, 0.8), f2 = vlp(1000, 4), env = ctx.createGain();     // two filters one after the other: the steep, slightly ringing Moog slope
+        [f1, f2].forEach(x => {
+          x.frequency.setValueAtTime(350 * k, t); x.frequency.linearRampToValueAtTime((1500 + bright * 3000) * k, t + 0.03);
+          x.frequency.setTargetAtTime(700 * k, t + 0.03, 0.22 * decayK);
+        });
+        env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(0.19 * ng, t + 0.008); env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        ds.forEach(c => { const o = osc('sawtooth', f, c, t); o.connect(f1); o.stop(end); });
+        const sq = osc('square', f / 2, 0, t), sg = ctx.createGain(); sg.gain.value = 0.5; sq.connect(sg); sg.connect(f1); sq.stop(end);
+        f1.connect(f2); f2.connect(env); env.connect(dest);
+      },
+      pad(){
+        const t = ctx.currentTime, chord = padNotes(), ds = dets(6), ng = 1 / Math.sqrt(ds.length * chord.length), k = oK();
+        const out = ctx.createGain(); out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(1, t + 0.02);
+        const f1 = vlp(1000, 0.8), f2 = vlp(1000, 3), oscs = [];
+        [f1, f2].forEach(x => { x.frequency.setValueAtTime(300 * k, t); x.frequency.linearRampToValueAtTime(2400 * k, t + 0.14); x.frequency.setTargetAtTime(1300 * k, t + 0.14, 0.35); });
+        f1.connect(f2); f2.connect(out); out.connect(padBus);
+        chord.forEach(m => ds.forEach(c => { const o = osc('sawtooth', mtof(m), c, t), g = ctx.createGain(); g.gain.value = 0.055 * ng; o.connect(g); g.connect(f1); oscs.push(o); }));
+        const sub = osc('square', mtof(chord[0] - 12), 0, t), sg = ctx.createGain(); sg.gain.value = 0.025; sub.connect(sg); sg.connect(f1); oscs.push(sub);
+        return {stop(){
+          const n = ctx.currentTime, tau = ring(0.07); out.gain.cancelScheduledValues(n); out.gain.setTargetAtTime(0, n, tau);
+          [f1, f2].forEach(x => { x.frequency.cancelScheduledValues(n); x.frequency.setTargetAtTime(400 * k, n, Math.max(0.08, tau)); });
+          oscs.forEach(o => o.stop(n + tau * 8));
+        }};
+      },
+    },
+    // Dream: the soft pulse tone of the first Omnichords: mellow, a little chorus, a slow tremolo
+    dream: {
+      name: 'Dream',
+      pluck(m, t, bright, dest){
+        const f = mtof(m), ds = dets(4), ng = 1 / Math.sqrt(ds.length), dur = 2 * decayK, end = t + dur + 0.1;
+        const flt = vlp(1500 + bright * 1800, 0.5), env = ctx.createGain(), tr = ctx.createGain();
+        tr.gain.value = 0.86; const lf = ctx.createOscillator(); lf.frequency.value = 5.1; const lg = ctx.createGain(); lg.gain.value = 0.14; lf.connect(lg); lg.connect(tr.gain); lf.start(t); lf.stop(end);
+        env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(0.16 * ng, t + 0.012); env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        ds.forEach(c => { const o = osc(waves.p30, f, c, t); o.connect(flt); o.stop(end); });
+        const o2 = osc('triangle', f * 2, 0, t), g2 = ctx.createGain(); g2.gain.value = 0.2 * ng; o2.connect(g2); g2.connect(flt); o2.stop(end);
+        flt.connect(env); env.connect(tr); tr.connect(dest);
+      },
+      pad(){
+        const t = ctx.currentTime, chord = padNotes(), notes = [chord[0] - 12].concat(chord), ds = dets(7), ng = 1 / Math.sqrt(ds.length);
+        const out = ctx.createGain(), tr = ctx.createGain(), flt = vlp(1250, 0.5);
+        out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(1, t + 0.09);
+        tr.gain.value = 0.86; const lf = ctx.createOscillator(); lf.frequency.value = 5; const lg = ctx.createGain(); lg.gain.value = 0.14; lf.connect(lg); lg.connect(tr.gain); lf.start(t);
+        const oscs = [lf];
+        notes.forEach(m => ds.forEach(c => { const o = osc(waves.p50, mtof(m), c, t), g = ctx.createGain(); g.gain.value = 0.03 * ng; o.connect(g); g.connect(flt); oscs.push(o); }));
+        flt.connect(tr); tr.connect(out); out.connect(padBus);
+        return {stop(){ const n = ctx.currentTime, tau = ring(0.1); out.gain.cancelScheduledValues(n); out.gain.setTargetAtTime(0, n, tau); oscs.forEach(o => o.stop(n + tau * 8)); }};
+      },
+    },
+    // Julieta: a bright combo organ, a little chorus and vibrato, a tiny key click
+    julieta: {
+      name: 'Julieta',
+      pluck(m, t, bright, dest){
+        const f = mtof(m), ds = dets(5), ng = 1 / Math.sqrt(ds.length), hold = 0.3 * decayK, tau = 0.14 * decayK, end = t + hold + tau * 7 + 0.1;
+        const flt = vlp(3200 + bright * 2200, 0.6), env = ctx.createGain();
+        env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(0.125 * ng, t + 0.004); env.gain.setTargetAtTime(0.0001, t + hold, tau);
+        ds.forEach(c => { const o = osc(waves.organ, f, c, t); organVib().connect(o.detune); o.connect(flt); o.stop(end); });
+        const up = osc(waves.organ, f * 2, 0, t), ug = ctx.createGain(); ug.gain.value = 0.28 * ng; up.connect(ug); ug.connect(flt); up.stop(end);
+        flt.connect(env); env.connect(dest); keyClick(t, dest);
+      },
+      pad(){
+        const t = ctx.currentTime, chord = padNotes(), ds = dets(5), ng = 1 / Math.sqrt(ds.length);
+        const out = ctx.createGain(), flt = vlp(4000, 0.6), oscs = [];
+        out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(1, t + 0.008);
+        chord.forEach(m => {
+          ds.forEach(c => { const o = osc(waves.organ, mtof(m), c, t), g = ctx.createGain(); g.gain.value = 0.034 * ng; organVib().connect(o.detune); o.connect(g); g.connect(flt); oscs.push(o); });
+          const hi = osc(waves.organ, mtof(m) * 2, 0, t), hg = ctx.createGain(); hg.gain.value = 0.009; hi.connect(hg); hg.connect(flt); oscs.push(hi);
+        });
+        const bass = osc(waves.organ, mtof(chord[0] - 12), 0, t), bg = ctx.createGain(); bg.gain.value = 0.03; bass.connect(bg); bg.connect(flt); oscs.push(bass);
+        flt.connect(out); out.connect(padBus); keyClick(t, padBus);
+        return {stop(){ const n = ctx.currentTime, tau = ring(0.03); out.gain.cancelScheduledValues(n); out.gain.setTargetAtTime(0, n, tau); oscs.forEach(o => o.stop(n + tau * 9)); }};
+      },
+    },
+    // Casio: a thin digital tone from a small keyboard, with a little vibrato that comes in after a moment
+    casio: {
+      name: 'Casio',
+      pluck(m, t, bright, dest){
+        const f = mtof(m), ds = dets(0), ng = 1 / Math.sqrt(ds.length), dur = 1.1 * decayK, end = t + dur + 0.1, k = oK();
+        const flt = vlp(1000, 0.4), env = ctx.createGain();
+        flt.frequency.setValueAtTime((2600 + bright * 2600) * k, t); flt.frequency.setTargetAtTime(1400 * k, t, 0.25 * decayK);
+        env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(0.175 * ng, t + 0.003); env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        ds.forEach(c => { const o = osc(waves.casio, f, c, t); casioVib().connect(o.detune); o.connect(flt); o.stop(end); });
+        flt.connect(env); env.connect(dest);
+      },
+      pad(){
+        const t = ctx.currentTime, chord = padNotes(), ds = dets(0), ng = 1 / Math.sqrt(ds.length);
+        const out = ctx.createGain(), flt = vlp(3600, 0.4);
+        out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(1, t + 0.006);
+        const vl = ctx.createOscillator(); vl.frequency.value = 5.6; const vg = ctx.createGain();     // the vibrato fades in after about a third of a second
+        vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(0, t + 0.3); vg.gain.linearRampToValueAtTime(9, t + 0.8); vl.connect(vg); vl.start(t);
+        const oscs = [vl];
+        chord.forEach(m => ds.forEach(c => { const o = osc(waves.casio, mtof(m), c, t), g = ctx.createGain(); g.gain.value = 0.032 * ng; vg.connect(o.detune); o.connect(g); g.connect(flt); oscs.push(o); }));
+        flt.connect(out); out.connect(padBus);
+        return {stop(){ const n = ctx.currentTime, tau = ring(0.025); out.gain.cancelScheduledValues(n); out.gain.setTargetAtTime(0, n, tau); oscs.forEach(o => o.stop(n + tau * 9)); }};
+      },
     }
   };
-  function pluck(m, t, bright){ decayK = strumK; try { PR[preset].pluck(m, t, bright, stringsBus); } finally { decayK = chordK; } }
+  function pluck(m, t, bright){ decayK = strumK; voiceKind = 's'; try { PR[preset].pluck(m, t, bright, stringsBus); } finally { decayK = chordK; voiceKind = 'c'; } }
   // arpeggio: plays the touched chord one note at a time with the current oscillator preset
   let arpOn = false, arpType = 'up', arpSpeed = 1;
   const ARP_STEPS = [0.5, 1, 2, 4];                 // note length in sixteenth-note steps: 1/32, 1/16, 1/8, 1/4
@@ -1865,6 +2033,7 @@ body.mode-phone .osct{display:none}
 
   // full screen: only the chords and the strum plate, with the exit button in the corner
   const fsB = $('fsB'), fsBar = $('fsBar');
+  let presetsReady = false;                                   // the voice names exist from the middle of start-up on
   let fsHome = [];                                            // where each control in the bar came from
   function toFsBar(){
     const top = $('fsTop');
@@ -1889,6 +2058,7 @@ body.mode-phone .osct{display:none}
     fsB.setAttribute('aria-pressed', on);
     fsB.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen: show only the chords and the strum plate');
     fsB.title = on ? 'Exit full screen' : 'Full screen';
+    if (presetsReady) lockWidth();
   }
   fsB.addEventListener('click', () => setFull(!document.body.classList.contains('fs')));
 
@@ -1923,13 +2093,14 @@ body.mode-phone .osct{display:none}
       $('top').append($('fx'));
     }
     if (document.body.classList.contains('fs')) toFsBar();
+    if (presetsReady) lockWidth();
     fit();
     closePop();
   }
   mqPortrait.addEventListener('change', fit);
   addEventListener('resize', fit);
   addEventListener('orientationchange', () => setTimeout(fit, 120));
-  ['bubble', 'arpBubble', 'typeBubble', 'fxPop', 'start'].forEach(id => $('app').appendChild($(id)));   // so they turn and scale with the app
+  ['bubble', 'arpBubble', 'typeBubble', 'fxPop', 'toast', 'start'].forEach(id => $('app').appendChild($(id)));   // so they turn and scale with the app
   arrange();
 
   // oscillator presets and detune knob
@@ -1938,11 +2109,38 @@ body.mode-phone .osct{display:none}
     preset = id; restartVoice();
     presetBox.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.id === id));
   }
-  Object.entries(PR).forEach(([id, p]) => {
+  const PAGES = [['crystal', 'chip', 'tron', 'harp'], ['orange', 'dream', 'julieta', 'casio']];   // the names show four at a time; slide over them to change
+  let presetPage = 0, swiped = false;
+  const presetBtns = [];
+  function showPage(n){
+    presetPage = (n + PAGES.length) % PAGES.length;
+    presetBtns.forEach((b, i) => { const id = PAGES[presetPage][i]; b.textContent = PR[id].name; b.dataset.id = id; b.setAttribute('aria-pressed', id === preset); });
+  }
+  function lockWidth(){                                       // the row keeps the width of the first page, so nothing around it moves
+    const keep = presetPage; presetBox.style.minWidth = '';
+    showPage(0); const w = presetBox.offsetWidth; showPage(keep);
+    if (w > 0) presetBox.style.minWidth = w + 'px';
+  }
+  PAGES[0].forEach((_, i) => {
     const b = document.createElement('button');
-    b.textContent = p.name; b.dataset.id = id; b.setAttribute('aria-pressed', id === preset);
-    b.addEventListener('click', () => setPreset(id));
-    presetBox.appendChild(b);
+    b.addEventListener('click', () => { if (swiped){ swiped = false; return; } setPreset(b.dataset.id); });
+    presetBox.appendChild(b); presetBtns.push(b);
+  });
+  presetBox.setAttribute('aria-label', 'Voice. Slide sideways over the names for more voices');
+  let sw = null;
+  presetBox.addEventListener('pointerdown', e => { swiped = false; const u = uiPoint(e.clientX, e.clientY); sw = {id: e.pointerId, x: u.x, y: u.y}; });   // in the app's own directions, also when it is turned
+  presetBox.addEventListener('pointermove', e => {
+    if (!sw || e.pointerId !== sw.id) return;
+    const u = uiPoint(e.clientX, e.clientY), dx = u.x - sw.x, dy = u.y - sw.y;
+    if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy)){ sw = null; swiped = true; showPage(presetPage + (dx < 0 ? 1 : -1)); }
+  });
+  ['pointerup', 'pointercancel'].forEach(ev => presetBox.addEventListener(ev, () => { sw = null; }));
+  presetBox.addEventListener('keydown', e => {                  // from the keyboard: left and right arrows turn the page
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){ e.preventDefault(); showPage(presetPage + (e.key === 'ArrowRight' ? 1 : -1)); }
+  });
+  showPage(0); presetsReady = true; lockWidth();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(lockWidth);
+  PAGES[0].forEach(id => {                                    // the four drum kits keep their own names
     const k = document.createElement('button');                 // the four drum kits share these names but are chosen on their own
     k.textContent = KIT_NAME[id]; k.dataset.id = id; k.setAttribute('aria-label', 'Drum kit ' + KIT_NAME[id]); k.setAttribute('aria-pressed', id === drumKit);
     k.addEventListener('click', () => setKit(id));
@@ -1986,10 +2184,11 @@ body.mode-phone .osct{display:none}
 
   // wheels along the bottom of the full screen view: pitch bend (springs back to the middle) and detune
   const pitchW = $('pitchW'), detW = $('detW');
-  let bendCents = 0, bendSrc = null, bendRaf = 0;
+  let bendCents = 0, bendSrc = {c: null, s: null}, bendRaf = 0;
   function bendNode(){                                        // one shared signal, in cents, added to every melodic note
-    if (!bendSrc){ bendSrc = ctx.createConstantSource(); bendSrc.offset.value = bendCents; bendSrc.start(); }
-    return bendSrc;
+    const k = voiceKind;                                      // chords and strums each have their own shared signal, so each has its own octave
+    if (!bendSrc[k]){ const n = ctx.createConstantSource(); n.offset.value = bendCents + (k === 's' ? octS : octC) * 1200; n.start(); bendSrc[k] = n; }
+    return bendSrc[k];
   }
   function drawPitch(){
     const f = bendCents / 200;
@@ -1999,9 +2198,14 @@ body.mode-phone .osct{display:none}
     pitchW.querySelector('.wv').textContent = (bendCents >= 0 ? '+' : '\u2212') + (Math.abs(bendCents) / 100).toFixed(1) + ' st';
     pitchW.setAttribute('aria-valuenow', Math.round(bendCents));
   }
+  function pushBend(){
+    const t = ctx.currentTime;
+    if (bendSrc.c) bendSrc.c.offset.setTargetAtTime(bendCents + octC * 1200, t, 0.012);
+    if (bendSrc.s) bendSrc.s.offset.setTargetAtTime(bendCents + octS * 1200, t, 0.012);
+  }
   function setBend(c){
     bendCents = clamp(c, -200, 200);
-    if (bendSrc) bendSrc.offset.setTargetAtTime(bendCents, ctx.currentTime, 0.012);
+    pushBend();
     drawPitch();
   }
   function springBack(){
@@ -2027,6 +2231,59 @@ body.mode-phone .osct{display:none}
     else if (e.key === 'ArrowRight' || e.key === 'ArrowUp'){ e.preventDefault(); cancelAnimationFrame(bendRaf); setBend(bendCents + 20); }
   });
   pitchW.addEventListener('keyup', e => { if (e.key.startsWith('Arrow')) springBack(); });
+
+  // transpose levers (full screen, under the Rhythm button): push one left for an octave down, right for an octave up, up to 4 either way.
+  // It springs back to the middle and the octave stays; two quick taps go back to the voice's own octave.
+  // The left lever is for the chords (and the arpeggio), the right one for the strum plate.
+  const lvScale = () => parseFloat($('app').style.getPropertyValue('--s')) || 1;
+  function makeLever(el, valEl, kind){
+    const get = () => kind === 's' ? octS : octC;
+    function draw(){
+      const o = get(), t = o === 0 ? '0' : (o > 0 ? '+' : '\u2212') + Math.abs(o);
+      valEl.textContent = t;
+      el.setAttribute('aria-valuenow', o);
+      el.setAttribute('aria-valuetext', o === 0 ? 'original octave' : t + (Math.abs(o) === 1 ? ' octave' : ' octaves'));
+    }
+    function set(n){
+      n = clamp(Math.round(n), -4, 4);
+      if (kind === 's') octS = n; else octC = n;
+      pushBend(); draw();
+    }
+    let ld = null, lastTapAt = -1e4;
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      const h = uiRect(el.querySelector('.lvh')), t = uiRect(el);
+      ld = {x: wheelX(e), t0: performance.now(), travel: Math.max(10, ((t.right - t.left) - (h.right - h.left)) / 2 - 3), armed: true, moved: 0};
+      el.classList.add('drag');
+    });
+    el.addEventListener('pointermove', e => {
+      if (!ld) return;
+      const dx = clamp(wheelX(e) - ld.x, -ld.travel, ld.travel);
+      ld.moved = Math.max(ld.moved, Math.abs(dx));
+      el.style.setProperty('--lx', dx / lvScale() + 'px');
+      if (ld.armed && Math.abs(dx) >= ld.travel * 0.72){ ld.armed = false; set(get() + (dx < 0 ? -1 : 1)); }   // one octave each time it is pushed over
+      else if (!ld.armed && Math.abs(dx) < ld.travel * 0.3) ld.armed = true;
+    });
+    const end = e => {
+      if (!ld) return;
+      const tap = ld.moved < 6 && performance.now() - ld.t0 < 350 && e.type === 'pointerup';
+      ld = null; el.classList.remove('drag'); el.style.setProperty('--lx', '0px');          // back to the middle
+      if (tap){
+        const now = performance.now();
+        if (now - lastTapAt < 400){ lastTapAt = -1e4; set(0); } else lastTapAt = now;       // two taps: the original octave
+      }
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('keydown', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowDown'){ e.preventDefault(); set(get() - 1); }
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowUp'){ e.preventDefault(); set(get() + 1); }
+      else if (e.key === 'Home' || e.key === '0'){ e.preventDefault(); set(0); }
+    });
+    draw();
+  }
+  makeLever($('octL'), $('octV'), 'c');
+  makeLever($('octL2'), $('octV2'), 's');
 
   function drawDetWheel(){
     const f = detune / MAXDET;
@@ -2099,7 +2356,11 @@ body.mode-phone .osct{display:none}
 
   // chord grid
   const grid = $('chords'), cbtns = [];
+  const layTimers = new Map();                                  // pointer -> {timer, button}: a chord key held down towards the 4 seconds
+  const layStop = id => { const t = layTimers.get(id); if (t){ clearTimeout(t.timer); t.button.classList.remove('layhold'); layTimers.delete(id); } };
+  const layStopAll = () => [...layTimers.keys()].forEach(layStop);
   const endTouch = e => {
+    layStop(e.pointerId);
     if (voice && voice.owner === e.pointerId){
       voice.down = false;
       if (!hold) releaseVoice(voice);
@@ -2118,6 +2379,8 @@ body.mode-phone .osct{display:none}
         cbtns.forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });   // the last chord played stays red
         updateLabels();
         if (ctx){ ctx.resume(); startVoice(e.pointerId); }
+        layStop(e.pointerId); b.classList.add('layhold');
+        layTimers.set(e.pointerId, {button: b, timer: setTimeout(() => { layStopAll(); toggleLayout(); }, 4000)});   // 4 seconds on any chord key switches the key order
       });
       b.addEventListener('pointerup', endTouch);
       b.addEventListener('pointercancel', endTouch);
@@ -2133,6 +2396,36 @@ body.mode-phone .osct{display:none}
     });
   }
   refreshNames();
+
+  // The order of the chord keys. "omni" is the Omnichord's own: the circle of fifths from D♭ on the left to F♯ on the right, so C sits in the middle,
+  // flats to its left and sharps to its right, the same in all three rows. "classic" is the earlier order, which starts at C.
+  // "seven" is the original 21-key layout: only F C G D A E B, in three rows that step to the right.
+  // Only the CSS order changes (the keys never move in the page), so a finger that is holding a key is not disturbed.
+  const LAYOUT_KEY = 'crystalchord.layout.v1';
+  const LAYOUTS = ['omni', 'classic', 'seven'];                 // the 4-second hold goes round these
+  const SEVEN = [11, 0, 1, 2, 3, 4, 5];                         // the original layout: F C G D A E B (places in ROOTS)
+  let layout = 'omni';
+  try { const l = localStorage.getItem(LAYOUT_KEY); if (LAYOUTS.includes(l)) layout = l; } catch (_) {}
+  function applyLayout(){
+    grid.classList.toggle('l7', layout === 'seven');
+    cbtns.forEach(b => {
+      const ci = +b.dataset.ci, qi = +b.dataset.qi;
+      let order, gone = false;
+      if (layout === 'seven'){ const k = SEVEN.indexOf(ci); gone = k < 0; order = qi * 7 + (gone ? 0 : k); }
+      else order = qi * 12 + (layout === 'omni' ? (ci + 5) % 12 : ci);
+      b.style.order = order; b.classList.toggle('gone', gone); b.tabIndex = gone ? -1 : 0; b.setAttribute('aria-hidden', gone);
+    });
+  }
+  applyLayout();
+  const toast = $('toast'); let toastT = 0;
+  function say(msg){ toast.textContent = msg; toast.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { toast.hidden = true; }, 2200); }
+  function toggleLayout(){
+    layout = LAYOUTS[(LAYOUTS.indexOf(layout) + 1) % LAYOUTS.length]; applyLayout();
+    try { localStorage.setItem(LAYOUT_KEY, layout); } catch (_) {}
+    say({omni: 'Omnichord order: ' + nm('D♭') + ' \u2192 ' + nm('F♯'),
+         classic: 'Classic order: ' + nm('C') + ' \u2192 ' + nm('F'),
+         seven: 'Original layout: ' + nm('F') + ' \u2192 ' + nm('B')}[layout]);
+  }
 
   // the name at the top is a hidden button: hold it to switch between letters and Do Re Mi
   const brandB = $('brand');
@@ -2189,9 +2482,36 @@ body.mode-phone .osct{display:none}
   plate.addEventListener('pointerup', end);
   plate.addEventListener('pointercancel', end);
 
+  // iPhone: the side switch silences web sound unless the page counts as "playback" audio. Two ways to ask for that (newer and older iOS),
+  // and the audio is woken again whenever the phone suspends it (a call, switching apps, the screen locking).
+  let keepAwake = null;
+  function silentWav(){                                          // half a second of silence, made on the spot
+    const n = 4000, buf = new Uint8Array(44 + n), dv = new DataView(buf.buffer), w = (o, t) => [...t].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); dv.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, 8000, true); dv.setUint32(28, 8000, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); w(36, 'data'); dv.setUint32(40, n, true);
+    buf.fill(128, 44);
+    let bin = ''; buf.forEach(b => { bin += String.fromCharCode(b); });
+    return 'data:audio/wav;base64,' + btoa(bin);
+  }
+  function unlockIOS(){
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
+    try {
+      if (!keepAwake){ keepAwake = new Audio(silentWav()); keepAwake.loop = true; keepAwake.setAttribute('playsinline', ''); }
+      const pr = keepAwake.play(); if (pr && pr.catch) pr.catch(() => {});
+    } catch (_) {}
+  }
+  const wake = () => { if (ctx && ctx.state !== 'running') { try { ctx.resume(); } catch (_) {} } };
+  ['touchend', 'pointerup', 'click', 'keydown'].forEach(t => document.addEventListener(t, wake, {passive: true, capture: true}));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden){ if (keepAwake) keepAwake.pause(); }
+    else { if (keepAwake && ctx) { const pr = keepAwake.play(); if (pr && pr.catch) pr.catch(() => {}); } wake(); }
+  });
+  window.addEventListener('pageshow', wake);
+
   // start overlay
   $('go').addEventListener('click', () => {
     try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (_) {}
+    unlockIOS();
     initAudio(); ctx.resume();
     master.gain.value = vol;
     $('start').classList.add('hide');
