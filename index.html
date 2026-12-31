@@ -2319,16 +2319,19 @@ body:not(.fs) .fsb svg{width:13px;height:13px}
   else { KIT_IDS.forEach(id => { if (id !== drumKit) writePattern(kitMem[id].banks[0], 'rock'); }); loadPattern('rock'); }   // first time: every kit starts with Rock in pattern 1
 
   // Rhythm button: a tap starts or stops, holding for half a second opens the drum machine
-  let playTimer = null, playLong = false;
+  let playTimer = null, playLong = false, playType = 'mouse';
   const playRelease = () => { if (playTimer){ clearTimeout(playTimer); playTimer = null; } playBtn.classList.remove('holding'); };
-  playBtn.addEventListener('pointerdown', () => {
-    playLong = false; playRelease(); playBtn.classList.add('holding');
+  playBtn.addEventListener('pointerdown', e => {
+    playType = e.pointerType; playLong = false; playRelease(); playBtn.classList.add('holding');
     playTimer = setTimeout(() => { playTimer = null; playLong = true; playBtn.classList.remove('holding'); openDrums(); }, 500);
   });
   playBtn.addEventListener('pointerup', () => { if (playLong){ playLong = false; return; } if (playTimer){ playRelease(); setRunning(!running); } });
   playBtn.addEventListener('pointercancel', playRelease);
   playBtn.addEventListener('pointerleave', playRelease);
-  playBtn.addEventListener('contextmenu', e => { e.preventDefault(); playRelease(); });
+  playBtn.addEventListener('contextmenu', e => {                // Android sends this when a finger is held, at about the same moment as our half second: for a finger it counts as the hold
+    e.preventDefault();
+    if (playTimer && playType !== 'mouse'){ playRelease(); playLong = true; openDrums(); } else playRelease();
+  });
   playBtn.addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); setRunning(!running); }
     else if (e.key === 'ArrowDown'){ e.preventDefault(); openDrums(); }
